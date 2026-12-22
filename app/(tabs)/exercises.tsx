@@ -4,13 +4,13 @@ import {
   FlatList,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
@@ -187,7 +187,7 @@ export default function ExercisesScreen() {
         onRequestClose={() => setSelectedEx(null)}
       >
         {selectedEx && selectedPR && (
-          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]}>
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <Pressable onPress={() => setSelectedEx(null)} hitSlop={10}>
                 <Ionicons name="close" size={24} color={theme.text} />
@@ -264,7 +264,7 @@ export default function ExercisesScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setCreateOpen(false)}
       >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]}>
+        <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
             <Pressable onPress={() => setCreateOpen(false)}>
               <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '600' }}>Cancel</Text>

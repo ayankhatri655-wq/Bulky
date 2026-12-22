@@ -44,6 +44,8 @@ export type WeightUnit = 'kg' | 'lbs';
 
 export type ThemeMode = 'dark' | 'light';
 
+export type AccentTheme = 'blue' | 'emerald' | 'crimson' | 'amber' | 'violet' | 'cyan';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -127,6 +129,7 @@ export interface UserSettings {
   weightUnit: WeightUnit;
   defaultRestSeconds: number;
   theme: ThemeMode;
+  accentTheme: AccentTheme;
   weeklyGoalWorkouts: number;
 }
 

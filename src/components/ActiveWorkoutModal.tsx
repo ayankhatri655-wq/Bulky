@@ -2,18 +2,21 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
+import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../data/exercises';
 import { Workout } from '../types/hevy';
 import {
   computeWorkoutCompletedSets,
@@ -140,7 +143,11 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onMinimize}>
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
         {/* Top Bar */}
         <View style={[styles.topBar, { borderBottomColor: theme.border }]}>
           <Pressable onPress={onMinimize} hitSlop={10} style={styles.topBtn}>
@@ -278,9 +285,16 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
                   <View style={styles.exHeader}>
                     <View style={styles.exTitleRow}>
                       <View style={[styles.exDot, { backgroundColor: theme.primary }]} />
-                      <Text style={[styles.exTitle, { color: theme.primary }]} numberOfLines={1}>
-                        {exInfo?.name ?? wEx.exerciseId}
-                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.exTitle, { color: theme.primary }]} numberOfLines={1}>
+                          {exInfo?.name ?? wEx.exerciseId}
+                        </Text>
+                        {exInfo && (
+                          <Text style={[styles.exMetaSub, { color: theme.textMuted }]}>
+                            {MUSCLE_GROUP_LABELS[exInfo.primaryMuscle]} · {EQUIPMENT_LABELS[exInfo.equipment]}
+                          </Text>
+                        )}
+                      </View>
                     </View>
                     <Pressable onPress={() => removeExerciseFromActiveWorkout(wEx.id)} hitSlop={10}>
                       <Ionicons name="trash-outline" size={18} color={theme.textMuted} />
@@ -424,6 +438,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
             <Text style={[styles.discardText, { color: theme.danger }]}>Discard Workout</Text>
           </Pressable>
         </ScrollView>
+        </KeyboardAvoidingView>
 
         <ExercisePickerModal
           visible={pickerVisible}
@@ -533,41 +548,46 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  exTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, paddingRight: 8 },
+  exTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 },
   exDot: { width: 8, height: 8, borderRadius: 4 },
-  exTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
-  tableHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
-  colHeader: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  exTitle: { fontSize: 16, fontWeight: '700' },
+  exMetaSub: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  tableHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2, marginTop: 2 },
+  colHeader: { fontSize: 11, fontWeight: '700', textAlign: 'center', letterSpacing: 0.4 },
   colSet: { width: 38 },
   colPrev: { flex: 1, textAlign: 'center' },
-  colInput: { width: 64 },
-  colCheck: { width: 38 },
+  colInput: { width: 68 },
+  colCheck: { width: 40 },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingVertical: 5,
     paddingHorizontal: 2,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   setBadgeBtn: {
-    height: 34,
-    borderRadius: 8,
+    height: 38,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   setBadgeText: { fontSize: 14, fontWeight: '800' },
   prevText: { fontSize: 12, fontWeight: '600' },
   numInput: {
-    height: 34,
-    borderRadius: 8,
+    height: 38,
+    borderRadius: 9,
     textAlign: 'center',
+    textAlignVertical: 'center',
+    paddingVertical: 0,
+    paddingHorizontal: 4,
+    includeFontPadding: false,
     fontSize: 15,
     fontWeight: '700',
   },
   checkBtn: {
-    height: 34,
-    borderRadius: 8,
+    height: 38,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -5,12 +5,12 @@ import {
   Image,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { Workout } from '../../src/types/hevy';
@@ -219,7 +219,7 @@ export default function HomeScreen() {
         onRequestClose={() => setSelectedWorkout(null)}
       >
         {selectedWorkout && (
-          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]}>
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <Pressable onPress={() => setSelectedWorkout(null)} hitSlop={10}>
                 <Ionicons name="close" size={24} color={theme.text} />

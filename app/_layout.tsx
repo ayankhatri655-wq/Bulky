@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { HevyProvider, useHevy } from '../src/context/HevyContext';
 import { ActiveWorkoutModal } from '../src/components/ActiveWorkoutModal';
@@ -10,10 +11,10 @@ import { Workout } from '../src/types/hevy';
 
 function AppShell() {
   const { theme, activeWorkout } = useHevy();
+  const insets = useSafeAreaInsets();
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
 
-  // Automatically open modal when a new activeWorkout starts
   React.useEffect(() => {
     if (activeWorkout) {
       setWorkoutModalOpen(true);
@@ -32,12 +33,16 @@ function AppShell() {
           onPress={() => setWorkoutModalOpen(true)}
           style={[
             styles.floatingBar,
-            { backgroundColor: theme.surfaceElevated, borderColor: theme.primary },
+            {
+              bottom: 72 + insets.bottom,
+              backgroundColor: theme.surfaceElevated,
+              borderColor: theme.primary,
+            },
           ]}
         >
           <View style={styles.floatingLeft}>
             <View style={[styles.pulseDot, { backgroundColor: theme.success }]} />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={[styles.floatingTitle, { color: theme.text }]} numberOfLines={1}>
                 {activeWorkout.title || 'Workout in Progress'}
               </Text>
@@ -69,9 +74,11 @@ function AppShell() {
 
 export default function RootLayout() {
   return (
-    <HevyProvider>
-      <AppShell />
-    </HevyProvider>
+    <SafeAreaProvider>
+      <HevyProvider>
+        <AppShell />
+      </HevyProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -79,7 +86,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   floatingBar: {
     position: 'absolute',
-    bottom: 84,
     left: 14,
     right: 14,
     borderRadius: 14,
@@ -90,9 +96,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 8,
   },
   floatingLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   pulseDot: { width: 10, height: 10, borderRadius: 5 },

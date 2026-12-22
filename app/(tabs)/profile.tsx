@@ -3,6 +3,8 @@ import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
+import { ACCENT_THEMES } from '../../src/constants/theme';
+import { AccentTheme } from '../../src/types/hevy';
 import {
   computeWorkoutCompletedSets,
   computeWorkoutVolumeKg,
@@ -231,6 +233,36 @@ export default function ProfileScreen() {
             })}
           </View>
         </View>
+
+        {/* Accent Color Theme */}
+        <View style={[styles.themeSection, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+          <Text style={[styles.settingLabel, { color: theme.text }]}>Accent Theme</Text>
+          <View style={styles.themeGrid}>
+            {(Object.keys(ACCENT_THEMES) as AccentTheme[]).map((key) => {
+              const cfg = ACCENT_THEMES[key];
+              const color = settings.theme === 'dark' ? cfg.darkPrimary : cfg.lightPrimary;
+              const active = settings.accentTheme === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => updateSettings({ accentTheme: key })}
+                  style={[
+                    styles.themeChip,
+                    {
+                      backgroundColor: active ? theme.primarySoft : theme.surfaceElevated,
+                      borderColor: active ? color : theme.border,
+                    },
+                  ]}
+                >
+                  <View style={[styles.themeSwatch, { backgroundColor: color }]} />
+                  <Text style={[styles.themeChipText, { color: active ? theme.text : theme.textSecondary }]}>
+                    {cfg.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </View>
 
       <Pressable
@@ -300,6 +332,19 @@ const styles = StyleSheet.create({
   settingLabel: { fontSize: 15, fontWeight: '600' },
   segRow: { flexDirection: 'row', gap: 6 },
   segBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  themeSection: { paddingTop: 12, gap: 10 },
+  themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  themeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+  },
+  themeSwatch: { width: 12, height: 12, borderRadius: 6 },
+  themeChipText: { fontSize: 12, fontWeight: '700' },
   resetBtn: { paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   resetText: { fontSize: 15, fontWeight: '700' },
 });

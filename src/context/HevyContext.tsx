@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   weightUnit: 'kg',
   defaultRestSeconds: 90,
   theme: 'dark',
+  accentTheme: 'blue',
   weeklyGoalWorkouts: 4,
 };
 
@@ -159,7 +160,10 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [isRestRunning]);
 
-  const theme = useMemo(() => getTheme(settings.theme), [settings.theme]);
+  const theme = useMemo(
+    () => getTheme(settings.theme, settings.accentTheme),
+    [settings.theme, settings.accentTheme]
+  );
 
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
