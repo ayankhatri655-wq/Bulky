@@ -1,0 +1,503 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useHevy } from '../context/HevyContext';
+import { Workout } from '../types/hevy';
+import {
+  computeWorkoutCompletedSets,
+  computeWorkoutVolumeKg,
+  convertWeight,
+  formatClock,
+  formatWeight,
+  getSetTypeBadge,
+  toKg,
+} from '../utils/format';
+import { ExercisePickerModal } from './ExercisePickerModal';
+
+interface Props {
+  visible: boolean;
+  onMinimize: () => void;
+  onFinished: (workout: Workout) => void;
+}
+
+export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
+  const {
+    theme,
+    settings,
+    activeWorkout,
+    restRemaining,
+    isRestRunning,
+    updateActiveWorkoutMeta,
+    addExerciseToActiveWorkout,
+    removeExerciseFromActiveWorkout,
+    addSetToActiveWorkout,
+    removeSetFromActiveWorkout,
+    updateSetInActiveWorkout,
+    toggleSetComplete,
+    cycleSetType,
+    finishActiveWorkout,
+    discardActiveWorkout,
+    getExerciseById,
+    getPreviousSetsForExercise,
+    startRestTimer,
+    adjustRestTimer,
+    stopRestTimer,
+  } = useHevy();
+
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [pickerVisible, setPickerVisible] = useState(false);
+
+  useEffect(() => {
+    if (!activeWorkout) return;
+    const updateElapsed = () => {
+      const diff = Math.floor((Date.now() - new Date(activeWorkout.startedAt).getTime()) / 1000);
+      setElapsedSeconds(Math.max(0, diff));
+    };
+    updateElapsed();
+    const id = setInterval(updateElapsed, 1000);
+    return () => clearInterval(id);
+  }, [activeWorkout]);
+
+  if (!activeWorkout) return null;
+
+  const totalVolumeKg = computeWorkoutVolumeKg(activeWorkout);
+  const completedSets = computeWorkoutCompletedSets(activeWorkout);
+
+  const handleFinish = () => {
+    if (completedSets === 0) {
+      Alert.alert(
+        'No Completed Sets',
+        'Mark at least one set as completed (✓) before finishing, or discard this workout.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+    const saved = finishActiveWorkout();
+    if (saved) onFinished(saved);
+  };
+
+  const handleDiscard = () => {
+    Alert.alert('Discard Workout?', 'All logged sets in this session will be lost.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          discardActiveWorkout();
+          onMinimize();
+        },
+      },
+    ]);
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onMinimize}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+        {/* Top Bar */}
+        <View style={[styles.topBar, { borderBottomColor: theme.border }]}>
+          <Pressable onPress={onMinimize} hitSlop={10} style={styles.topBtn}>
+            <Ionicons name="chevron-down" size={24} color={theme.text} />
+          </Pressable>
+          <View style={styles.topCenter}>
+            <Text style={[styles.topTitle, { color: theme.text }]}>Log Workout</Text>
+            <Text style={[styles.topClock, { color: theme.primary }]}>{formatClock(elapsedSeconds)}</Text>
+          </View>
+          <Pressable onPress={handleFinish} style={[styles.finishBtn, { backgroundColor: theme.primary }]}>
+            <Text style={styles.finishText}>Finish</Text>
+          </Pressable>
+        </View>
+
+        {/* Summary Strip */}
+        <View style={[styles.statsStrip, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: theme.textMuted }]}>Duration</Text>
+            <Text style={[styles.stripValue, { color: theme.primary }]}>{formatClock(elapsedSeconds)}</Text>
+          </View>
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: theme.textMuted }]}>Volume</Text>
+            <Text style={[styles.stripValue, { color: theme.text }]}>
+              {formatWeight(totalVolumeKg, settings.weightUnit)}
+            </Text>
+          </View>
+          <View style={styles.stripItem}>
+            <Text style={[styles.stripLabel, { color: theme.textMuted }]}>Sets</Text>
+            <Text style={[styles.stripValue, { color: theme.text }]}>{completedSets}</Text>
+          </View>
+          <Pressable
+            onPress={() => (isRestRunning ? stopRestTimer() : startRestTimer())}
+            style={[styles.timerChip, { backgroundColor: isRestRunning ? theme.primarySoft : theme.surfaceElevated }]}
+          >
+            <Ionicons name="timer-outline" size={16} color={theme.primary} />
+            <Text style={[styles.timerChipText, { color: theme.primary }]}>
+              {isRestRunning ? formatClock(restRemaining) : 'Rest'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Rest Timer Banner */}
+        {isRestRunning && (
+          <View style={[styles.restBanner, { backgroundColor: theme.surfaceElevated, borderBottomColor: theme.border }]}>
+            <View style={styles.restLeft}>
+              <Ionicons name="hourglass-outline" size={18} color={theme.primary} />
+              <Text style={[styles.restLabel, { color: theme.text }]}>Rest Timer</Text>
+              <Text style={[styles.restClock, { color: theme.primary }]}>{formatClock(restRemaining)}</Text>
+            </View>
+            <View style={styles.restActions}>
+              <Pressable onPress={() => adjustRestTimer(-15)} style={[styles.restBtn, { backgroundColor: theme.surfaceHighlight }]}>
+                <Text style={[styles.restBtnText, { color: theme.text }]}>-15s</Text>
+              </Pressable>
+              <Pressable onPress={() => adjustRestTimer(15)} style={[styles.restBtn, { backgroundColor: theme.surfaceHighlight }]}>
+                <Text style={[styles.restBtnText, { color: theme.text }]}>+15s</Text>
+              </Pressable>
+              <Pressable onPress={stopRestTimer} style={[styles.restBtn, { backgroundColor: theme.primary }]}>
+                <Text style={[styles.restBtnText, { color: '#FFF' }]}>Skip</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          {/* Workout Title & Notes */}
+          <View style={[styles.metaCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <TextInput
+              value={activeWorkout.title}
+              onChangeText={(title) => updateActiveWorkoutMeta({ title })}
+              placeholder="Workout Title"
+              placeholderTextColor={theme.textMuted}
+              style={[styles.workoutTitleInput, { color: theme.text }]}
+            />
+            <TextInput
+              value={activeWorkout.notes}
+              onChangeText={(notes) => updateActiveWorkoutMeta({ notes })}
+              placeholder="Workout notes (optional)..."
+              placeholderTextColor={theme.textMuted}
+              style={[styles.workoutNotesInput, { color: theme.textSecondary }]}
+              multiline
+            />
+          </View>
+
+          {/* Exercises */}
+          {activeWorkout.exercises.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="barbell-outline" size={38} color={theme.textMuted} />
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Get Started</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                Add an exercise to start logging sets, reps, and personal records.
+              </Text>
+            </View>
+          ) : (
+            activeWorkout.exercises.map((wEx) => {
+              const exInfo = getExerciseById(wEx.exerciseId);
+              const prevSets = getPreviousSetsForExercise(wEx.exerciseId);
+              let normalCount = 0;
+
+              return (
+                <View key={wEx.id} style={[styles.exCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <View style={styles.exHeader}>
+                    <View style={styles.exTitleRow}>
+                      <View style={[styles.exDot, { backgroundColor: theme.primary }]} />
+                      <Text style={[styles.exTitle, { color: theme.primary }]} numberOfLines={1}>
+                        {exInfo?.name ?? wEx.exerciseId}
+                      </Text>
+                    </View>
+                    <Pressable onPress={() => removeExerciseFromActiveWorkout(wEx.id)} hitSlop={10}>
+                      <Ionicons name="trash-outline" size={18} color={theme.textMuted} />
+                    </Pressable>
+                  </View>
+
+                  {/* Table Header */}
+                  <View style={styles.tableHeader}>
+                    <Text style={[styles.colSet, styles.colHeader, { color: theme.textMuted }]}>SET</Text>
+                    <Text style={[styles.colPrev, styles.colHeader, { color: theme.textMuted }]}>PREVIOUS</Text>
+                    <Text style={[styles.colInput, styles.colHeader, { color: theme.textMuted }]}>
+                      {settings.weightUnit.toUpperCase()}
+                    </Text>
+                    <Text style={[styles.colInput, styles.colHeader, { color: theme.textMuted }]}>REPS</Text>
+                    <Text style={[styles.colCheck, styles.colHeader, { color: theme.textMuted }]}>✓</Text>
+                  </View>
+
+                  {/* Sets */}
+                  {wEx.sets.map((set, idx) => {
+                    if (set.type === 'normal') normalCount += 1;
+                    const badge = getSetTypeBadge(set.type, normalCount);
+                    const prev = prevSets[idx];
+
+                    const badgeColor =
+                      set.type === 'warmup'
+                        ? theme.warning
+                        : set.type === 'failure'
+                        ? theme.danger
+                        : set.type === 'dropset'
+                        ? theme.purple
+                        : theme.text;
+
+                    const displayWeight =
+                      set.weight !== null && set.weight !== undefined
+                        ? String(convertWeight(set.weight, settings.weightUnit))
+                        : '';
+
+                    return (
+                      <View
+                        key={set.id}
+                        style={[
+                          styles.setRow,
+                          set.completed && { backgroundColor: theme.successSoft },
+                        ]}
+                      >
+                        <Pressable
+                          onPress={() => cycleSetType(wEx.id, set.id)}
+                          onLongPress={() => removeSetFromActiveWorkout(wEx.id, set.id)}
+                          style={[styles.colSet, styles.setBadgeBtn, { backgroundColor: theme.surfaceElevated }]}
+                        >
+                          <Text style={[styles.setBadgeText, { color: badgeColor }]}>{badge}</Text>
+                        </Pressable>
+
+                        <Text style={[styles.colPrev, styles.prevText, { color: theme.textMuted }]} numberOfLines={1}>
+                          {prev && prev.weight !== null && prev.reps !== null
+                            ? `${convertWeight(prev.weight, settings.weightUnit)} × ${prev.reps}`
+                            : '—'}
+                        </Text>
+
+                        <TextInput
+                          value={displayWeight}
+                          onChangeText={(txt) => {
+                            const num = parseFloat(txt);
+                            updateSetInActiveWorkout(wEx.id, set.id, {
+                              weight: Number.isFinite(num) ? toKg(num, settings.weightUnit) : null,
+                            });
+                          }}
+                          keyboardType="decimal-pad"
+                          placeholder="0"
+                          placeholderTextColor={theme.textMuted}
+                          style={[
+                            styles.colInput,
+                            styles.numInput,
+                            { backgroundColor: theme.surfaceElevated, color: theme.text },
+                          ]}
+                        />
+
+                        <TextInput
+                          value={set.reps !== null && set.reps !== undefined ? String(set.reps) : ''}
+                          onChangeText={(txt) => {
+                            const num = parseInt(txt, 10);
+                            updateSetInActiveWorkout(wEx.id, set.id, {
+                              reps: Number.isFinite(num) ? num : null,
+                            });
+                          }}
+                          keyboardType="number-pad"
+                          placeholder="0"
+                          placeholderTextColor={theme.textMuted}
+                          style={[
+                            styles.colInput,
+                            styles.numInput,
+                            { backgroundColor: theme.surfaceElevated, color: theme.text },
+                          ]}
+                        />
+
+                        <Pressable
+                          onPress={() => toggleSetComplete(wEx.id, set.id)}
+                          style={[
+                            styles.colCheck,
+                            styles.checkBtn,
+                            {
+                              backgroundColor: set.completed ? theme.success : theme.surfaceElevated,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="checkmark"
+                            size={18}
+                            color={set.completed ? '#FFF' : theme.textMuted}
+                          />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+
+                  <Pressable
+                    onPress={() => addSetToActiveWorkout(wEx.id)}
+                    style={[styles.addSetBtn, { backgroundColor: theme.surfaceElevated }]}
+                  >
+                    <Ionicons name="add" size={16} color={theme.text} />
+                    <Text style={[styles.addSetText, { color: theme.text }]}>Add Set</Text>
+                  </Pressable>
+                </View>
+              );
+            })
+          )}
+
+          {/* Action Buttons */}
+          <Pressable
+            onPress={() => setPickerVisible(true)}
+            style={[styles.addExBtn, { backgroundColor: theme.primary }]}
+          >
+            <Ionicons name="add" size={20} color="#FFF" />
+            <Text style={styles.addExText}>Add Exercise</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleDiscard}
+            style={[styles.discardBtn, { backgroundColor: theme.dangerSoft }]}
+          >
+            <Text style={[styles.discardText, { color: theme.danger }]}>Discard Workout</Text>
+          </Pressable>
+        </ScrollView>
+
+        <ExercisePickerModal
+          visible={pickerVisible}
+          onClose={() => setPickerVisible(false)}
+          onSelect={(ex) => addExerciseToActiveWorkout(ex.id)}
+        />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  topBtn: { width: 64 },
+  topCenter: { alignItems: 'center' },
+  topTitle: { fontSize: 16, fontWeight: '700' },
+  topClock: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  finishBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  finishText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  statsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  stripItem: { alignItems: 'flex-start' },
+  stripLabel: { fontSize: 11, fontWeight: '600' },
+  stripValue: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  timerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  timerChipText: { fontSize: 13, fontWeight: '700' },
+  restBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  restLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  restLabel: { fontSize: 13, fontWeight: '600' },
+  restClock: { fontSize: 15, fontWeight: '800' },
+  restActions: { flexDirection: 'row', gap: 6 },
+  restBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 },
+  restBtnText: { fontSize: 12, fontWeight: '700' },
+  scrollContent: { padding: 14, gap: 14, paddingBottom: 48 },
+  metaCard: { borderRadius: 14, padding: 14, borderWidth: 1 },
+  workoutTitleInput: { fontSize: 18, fontWeight: '700', paddingVertical: 4 },
+  workoutNotesInput: { fontSize: 14, marginTop: 4, minHeight: 28 },
+  emptyCard: {
+    borderRadius: 16,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    gap: 8,
+  },
+  emptyTitle: { fontSize: 17, fontWeight: '700' },
+  emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  exCard: { borderRadius: 14, padding: 14, borderWidth: 1, gap: 8 },
+  exHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  exTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, paddingRight: 8 },
+  exDot: { width: 8, height: 8, borderRadius: 4 },
+  exTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
+  tableHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
+  colHeader: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  colSet: { width: 38 },
+  colPrev: { flex: 1, textAlign: 'center' },
+  colInput: { width: 64 },
+  colCheck: { width: 38 },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 2,
+    borderRadius: 8,
+  },
+  setBadgeBtn: {
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setBadgeText: { fontSize: 14, fontWeight: '800' },
+  prevText: { fontSize: 12, fontWeight: '600' },
+  numInput: {
+    height: 34,
+    borderRadius: 8,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  checkBtn: {
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addSetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginTop: 4,
+  },
+  addSetText: { fontSize: 14, fontWeight: '700' },
+  addExBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  addExText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  discardBtn: {
+    paddingVertical: 13,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  discardText: { fontSize: 15, fontWeight: '700' },
+});

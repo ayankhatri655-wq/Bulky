@@ -1,0 +1,135 @@
+export type MuscleGroup =
+  | 'chest'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'quadriceps'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'abdominals'
+  | 'lats'
+  | 'traps'
+  | 'upper_back'
+  | 'lower_back'
+  | 'abductors'
+  | 'adductors'
+  | 'full_body'
+  | 'cardio'
+  | 'other';
+
+export type Equipment =
+  | 'barbell'
+  | 'dumbbell'
+  | 'kettlebell'
+  | 'machine'
+  | 'plate'
+  | 'resistance_band'
+  | 'suspension'
+  | 'none'
+  | 'other';
+
+export type ExerciseType =
+  | 'weight_reps'
+  | 'bodyweight_reps'
+  | 'weighted_bodyweight'
+  | 'assisted_bodyweight'
+  | 'duration'
+  | 'distance_duration';
+
+export type SetType = 'normal' | 'warmup' | 'failure' | 'dropset';
+
+export type WeightUnit = 'kg' | 'lbs';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  primaryMuscle: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  equipment: Equipment;
+  exerciseType: ExerciseType;
+  instructions: string[];
+  isCustom?: boolean;
+}
+
+export interface WorkoutSet {
+  id: string;
+  type: SetType;
+  weight: number | null; // stored in kg internally
+  reps: number | null;
+  durationSeconds?: number | null;
+  distanceMeters?: number | null;
+  rpe?: number | null;
+  completed: boolean;
+  isPR?: boolean;
+}
+
+export interface WorkoutExercise {
+  id: string;
+  exerciseId: string;
+  notes?: string;
+  restSeconds?: number;
+  sets: WorkoutSet[];
+}
+
+export interface Workout {
+  id: string;
+  title: string;
+  notes?: string;
+  startedAt: string; // ISO string
+  endedAt: string; // ISO string
+  durationSeconds: number;
+  exercises: WorkoutExercise[];
+  routineId?: string;
+}
+
+export interface ActiveWorkout {
+  id: string;
+  title: string;
+  notes: string;
+  startedAt: string;
+  exercises: WorkoutExercise[];
+  routineId?: string;
+}
+
+export interface RoutineExercise {
+  id: string;
+  exerciseId: string;
+  notes?: string;
+  restSeconds?: number;
+  sets: Array<{
+    id: string;
+    type: SetType;
+    targetWeight: number | null;
+    targetReps: number | null;
+  }>;
+}
+
+export interface Routine {
+  id: string;
+  title: string;
+  folder?: string;
+  notes?: string;
+  exercises: RoutineExercise[];
+  updatedAt: string;
+}
+
+export interface UserSettings {
+  name: string;
+  username: string;
+  bio: string;
+  weightUnit: WeightUnit;
+  defaultRestSeconds: number;
+  theme: ThemeMode;
+  weeklyGoalWorkouts: number;
+}
+
+export interface ExercisePR {
+  bestWeightKg: number;
+  best1RMKg: number;
+  bestSetVolumeKg: number;
+  bestReps: number;
+}

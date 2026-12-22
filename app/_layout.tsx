@@ -1,0 +1,101 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { HevyProvider, useHevy } from '../src/context/HevyContext';
+import { ActiveWorkoutModal } from '../src/components/ActiveWorkoutModal';
+import { WorkoutSummaryModal } from '../src/components/WorkoutSummaryModal';
+import { Workout } from '../src/types/hevy';
+
+function AppShell() {
+  const { theme, activeWorkout } = useHevy();
+  const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
+  const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
+
+  // Automatically open modal when a new activeWorkout starts
+  React.useEffect(() => {
+    if (activeWorkout) {
+      setWorkoutModalOpen(true);
+    }
+  }, [activeWorkout?.id]);
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+
+      {activeWorkout && !workoutModalOpen && (
+        <Pressable
+          onPress={() => setWorkoutModalOpen(true)}
+          style={[
+            styles.floatingBar,
+            { backgroundColor: theme.surfaceElevated, borderColor: theme.primary },
+          ]}
+        >
+          <View style={styles.floatingLeft}>
+            <View style={[styles.pulseDot, { backgroundColor: theme.success }]} />
+            <View>
+              <Text style={[styles.floatingTitle, { color: theme.text }]} numberOfLines={1}>
+                {activeWorkout.title || 'Workout in Progress'}
+              </Text>
+              <Text style={[styles.floatingSub, { color: theme.textSecondary }]}>
+                Tap to resume logging
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-up" size={20} color={theme.primary} />
+        </Pressable>
+      )}
+
+      <ActiveWorkoutModal
+        visible={!!activeWorkout && workoutModalOpen}
+        onMinimize={() => setWorkoutModalOpen(false)}
+        onFinished={(w) => {
+          setWorkoutModalOpen(false);
+          setFinishedWorkout(w);
+        }}
+      />
+
+      <WorkoutSummaryModal
+        workout={finishedWorkout}
+        onClose={() => setFinishedWorkout(null)}
+      />
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <HevyProvider>
+      <AppShell />
+    </HevyProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  floatingBar: {
+    position: 'absolute',
+    bottom: 84,
+    left: 14,
+    right: 14,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  floatingLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  pulseDot: { width: 10, height: 10, borderRadius: 5 },
+  floatingTitle: { fontSize: 14, fontWeight: '700' },
+  floatingSub: { fontSize: 12 },
+});

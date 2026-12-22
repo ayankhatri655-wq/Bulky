@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Hevy",
+    "slug": "hevy-clone",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hevy",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.ayankhatri.hevy"
+    },
+    "ios": {
+      "bundleIdentifier": "com.ayankhatri.hevy"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
