@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,12 +18,37 @@ function AppShell() {
   const insets = useSafeAreaInsets();
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
+  const [showSplashAnim, setShowSplashAnim] = useState(true);
+  const splashOpacity = useRef(new Animated.Value(1)).current;
+  const logoScale = useRef(new Animated.Value(0.76)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (ready) {
       SplashScreen.hideAsync().catch(() => {});
+      Animated.sequence([
+        Animated.parallel([
+          Animated.spring(logoScale, {
+            toValue: 1,
+            tension: 65,
+            friction: 8,
+            useNativeDriver: true,
+          }),
+          Animated.timing(logoOpacity, {
+            toValue: 1,
+            duration: 320,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.delay(380),
+        Animated.timing(splashOpacity, {
+          toValue: 0,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setShowSplashAnim(false));
     }
-  }, [ready]);
+  }, [ready, logoOpacity, logoScale, splashOpacity]);
 
   React.useEffect(() => {
     if (activeWorkout) {
@@ -83,6 +108,23 @@ function AppShell() {
         visible={ready && !onboardingDone}
         onDone={completeOnboarding}
       />
+
+      {showSplashAnim && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.splashOverlay, { opacity: splashOpacity }]}
+        >
+          <Animated.View
+            style={[
+              styles.splashInner,
+              { opacity: logoOpacity, transform: [{ scale: logoScale }] },
+            ]}
+          >
+            <Image source={require('../assets/icon.png')} style={styles.splashLogo} />
+            <Text style={styles.splashBrand}>BULKY</Text>
+          </Animated.View>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -119,4 +161,19 @@ const styles = StyleSheet.create({
   pulseDot: { width: 10, height: 10, borderRadius: 5 },
   floatingTitle: { fontSize: 14, fontWeight: '700' },
   floatingSub: { fontSize: 12 },
+  splashOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#0A0A0C',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 999,
+  },
+  splashInner: { alignItems: 'center', gap: 14 },
+  splashLogo: { width: 96, height: 96, borderRadius: 24 },
+  splashBrand: {
+    color: '#F5F7FA',
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: 4,
+  },
 });
