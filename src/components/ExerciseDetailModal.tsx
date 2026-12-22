@@ -20,8 +20,6 @@ import {
   estimate1RM,
   formatWeight,
 } from '../utils/format';
-import { MuscleIllustration } from './MuscleIllustration';
-import { ExercisePoseIllustration } from './ExercisePoseIllustration';
 
 interface Props {
   exercise: Exercise | null;
@@ -177,24 +175,28 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
-            {/* Muscle Anatomy Illustration (Summary) / Exercise Pose (How to) */}
+            {/* Exercise Header (Summary & How to) */}
             {(tab === 'summary' || tab === 'howto') && (
               <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                {tab === 'howto' ? (
-                  <ExercisePoseIllustration exercise={exercise} />
-                ) : (
-                  <MuscleIllustration
-                    primaryMuscle={exercise.primaryMuscle}
-                    secondaryMuscles={exercise.secondaryMuscles}
+                <View style={[styles.heroBadge, { backgroundColor: theme.primarySoft }]}>
+                  <Ionicons
+                    name={isBand ? 'fitness' : 'barbell'}
+                    size={42}
+                    color={theme.primary}
                   />
-                )}
+                </View>
                 <Text style={[styles.heroTitle, { color: theme.text }]}>{exercise.name}</Text>
                 <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
-                  Primary: <Text style={{ color: '#FF4D4D', fontWeight: '700' }}>{MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}</Text>
+                  Primary: {MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}
                   {exercise.secondaryMuscles.length > 0
                     ? `  ·  Secondary: ${exercise.secondaryMuscles.map((m) => MUSCLE_GROUP_LABELS[m]).join(', ')}`
                     : ''}
                 </Text>
+                <View style={[styles.equipPill, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+                  <Text style={[styles.equipText, { color: theme.textSecondary }]}>
+                    {EQUIPMENT_LABELS[exercise.equipment]}
+                  </Text>
+                </View>
 
                 {tab === 'summary' && (
                   <Pressable
@@ -584,13 +586,29 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 14, gap: 14, paddingBottom: 40 },
   heroCard: {
     borderRadius: 16,
-    padding: 16,
+    padding: 18,
     alignItems: 'center',
     borderWidth: 1,
     gap: 8,
   },
+  heroBadge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   heroTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   heroSub: { fontSize: 13, textAlign: 'center' },
+  equipPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  equipText: { fontSize: 12, fontWeight: '700' },
   tipBtn: {
     flexDirection: 'row',
     alignItems: 'center',

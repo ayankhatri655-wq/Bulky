@@ -120,7 +120,7 @@ function AppShell() {
       />
 
       <OnboardingModal
-        visible={ready && !onboardingDone}
+        visible={ready && !onboardingDone && !showSplashAnim}
         onDone={completeOnboarding}
       />
 
