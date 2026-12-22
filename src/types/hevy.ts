@@ -79,6 +79,7 @@ export interface Workout {
   id: string;
   title: string;
   notes?: string;
+  photos?: string[];
   startedAt: string; // ISO string
   endedAt: string; // ISO string
   durationSeconds: number;
@@ -90,6 +91,7 @@ export interface ActiveWorkout {
   id: string;
   title: string;
   notes: string;
+  photos?: string[];
   startedAt: string;
   exercises: WorkoutExercise[];
   routineId?: string;
@@ -121,6 +123,7 @@ export interface UserSettings {
   name: string;
   username: string;
   bio: string;
+  avatarUri?: string;
   weightUnit: WeightUnit;
   defaultRestSeconds: number;
   theme: ThemeMode;

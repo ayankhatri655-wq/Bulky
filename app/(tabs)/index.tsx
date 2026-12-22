@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
   SafeAreaView,
@@ -27,6 +28,7 @@ import {
 export default function HomeScreen() {
   const { theme, settings, workouts, getExerciseById, deleteWorkout, startEmptyWorkout } = useHevy();
   const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
 
   const handleDelete = (id: string) => {
     Alert.alert('Delete Workout?', 'This will permanently remove this workout from history.', [
@@ -54,7 +56,13 @@ export default function HomeScreen() {
             <Text style={[styles.feedSub, { color: theme.textSecondary }]}>
               {workouts.length} {workouts.length === 1 ? 'workout' : 'workouts'} logged
             </Text>
-          </View>
+            {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
         }
         renderItem={({ item }) => {
           const volumeKg = computeWorkoutVolumeKg(item);
@@ -72,14 +80,32 @@ export default function HomeScreen() {
                   <Text style={[styles.cardDate, { color: theme.textMuted }]}>
                     {formatWorkoutDate(item.startedAt)}
                   </Text>
-                </View>
+                  {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                 {prs > 0 && (
                   <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
                     <Ionicons name="trophy" size={12} color={theme.warning} />
                     <Text style={[styles.prText, { color: theme.warning }]}>{prs} PR</Text>
-                  </View>
+                    {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                 )}
-              </View>
+                {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
 
               {item.notes ? (
                 <Text style={[styles.notes, { color: theme.textSecondary }]} numberOfLines={2}>
@@ -87,24 +113,56 @@ export default function HomeScreen() {
                 </Text>
               ) : null}
 
+              {item.photos && item.photos.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.feedPhotoStrip}>
+                  {item.photos.map((uri) => (
+                    <Image key={uri} source={{ uri }} style={styles.feedPhoto} />
+                  ))}
+                </ScrollView>
+              )}
+
               <View style={[styles.metricsRow, { borderBottomColor: theme.border }]}>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Time</Text>
                   <Text style={[styles.metricVal, { color: theme.text }]}>
                     {formatDuration(item.durationSeconds)}
                   </Text>
-                </View>
+                  {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Volume</Text>
                   <Text style={[styles.metricVal, { color: theme.text }]}>
                     {formatWeight(volumeKg, settings.weightUnit)}
                   </Text>
-                </View>
+                  {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Sets</Text>
                   <Text style={[styles.metricVal, { color: theme.text }]}>{sets}</Text>
-                </View>
-              </View>
+                  {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
+                {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
 
               <View style={styles.exSummaryList}>
                 {item.exercises.slice(0, 4).map((ex) => {
@@ -120,7 +178,13 @@ export default function HomeScreen() {
                     +{item.exercises.length - 4} more exercises
                   </Text>
                 )}
-              </View>
+                {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
             </Pressable>
           );
         }}
@@ -137,7 +201,13 @@ export default function HomeScreen() {
             >
               <Text style={styles.startBtnText}>Start Workout</Text>
             </Pressable>
-          </View>
+            {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
         }
       />
 
@@ -160,12 +230,28 @@ export default function HomeScreen() {
               <Pressable onPress={() => handleDelete(selectedWorkout.id)} hitSlop={10}>
                 <Ionicons name="trash-outline" size={22} color={theme.danger} />
               </Pressable>
-            </View>
+              {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
 
             <ScrollView contentContainerStyle={styles.modalScroll}>
               <Text style={[styles.detailDate, { color: theme.textMuted }]}>
                 {new Date(selectedWorkout.startedAt).toLocaleString()}
               </Text>
+
+              {selectedWorkout.photos && selectedWorkout.photos.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.feedPhotoStrip}>
+                  {selectedWorkout.photos.map((uri) => (
+                    <Pressable key={uri} onPress={() => setPreviewPhoto(uri)}>
+                      <Image source={{ uri }} style={styles.detailPhoto} />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
 
               {selectedWorkout.exercises.map((ex) => {
                 const info = getExerciseById(ex.exerciseId);
@@ -190,17 +276,41 @@ export default function HomeScreen() {
                           {s.isPR && (
                             <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
                               <Text style={[styles.prText, { color: theme.warning }]}>PR</Text>
-                            </View>
+                              {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                           )}
-                        </View>
+                          {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                       );
                     })}
-                  </View>
+                    {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
+      </Modal>
+    </View>
                 );
               })}
             </ScrollView>
           </SafeAreaView>
         )}
+      </Modal>
+      {/* Fullscreen Photo Preview */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
+          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
+        </Pressable>
       </Modal>
     </View>
   );
@@ -264,6 +374,17 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700', flex: 1, textAlign: 'center' },
   modalScroll: { padding: 16, gap: 12, paddingBottom: 40 },
   detailDate: { fontSize: 13, marginBottom: 4 },
+  feedPhotoStrip: { gap: 8 },
+  feedPhoto: { width: 92, height: 92, borderRadius: 10 },
+  detailPhoto: { width: 130, height: 130, borderRadius: 12 },
+  photoBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  fullPhoto: { width: '100%', height: '85%' },
   detailCard: { borderRadius: 14, padding: 14, borderWidth: 1, gap: 8 },
   detailExName: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
   detailSetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 3 },

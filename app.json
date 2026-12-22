@@ -6,14 +6,27 @@
     "orientation": "portrait",
     "scheme": "hevy",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
     "android": {
-      "package": "com.ayankhatri.hevy"
+      "package": "com.ayankhatri.hevy",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0A0D"
+      }
     },
     "ios": {
-      "bundleIdentifier": "com.ayankhatri.hevy"
+      "bundleIdentifier": "com.ayankhatri.hevy",
+      "icon": "./assets/icon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Hevy to access your photos to attach workout and profile pictures.",
+          "cameraPermission": "Allow Hevy to use your camera to take workout progress photos."
+        }
+      ]
     ]
   }
 }

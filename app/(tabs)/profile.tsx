@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import {
@@ -55,6 +56,27 @@ export default function ProfileScreen() {
     );
   };
 
+  const handlePickAvatar = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Photo library access is required to set a profile photo.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!res.canceled && res.assets[0]?.uri) {
+        updateSettings({ avatarUri: res.assets[0].uri });
+      }
+    } catch {
+      Alert.alert('Photo Error', 'Could not open photo library.');
+    }
+  };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -62,9 +84,16 @@ export default function ProfileScreen() {
     >
       {/* Profile Header */}
       <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <View style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-          <Ionicons name="person" size={30} color={theme.primary} />
-        </View>
+        <Pressable onPress={handlePickAvatar} style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
+          {settings.avatarUri ? (
+            <Image source={{ uri: settings.avatarUri }} style={styles.avatarImage} />
+          ) : (
+            <Ionicons name="person" size={30} color={theme.primary} />
+          )}
+          <View style={[styles.avatarEditBadge, { backgroundColor: theme.primary }]}>
+            <Ionicons name="camera" size={11} color="#FFF" />
+          </View>
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, { color: theme.text }]}>{settings.name}</Text>
           <Text style={[styles.username, { color: theme.textSecondary }]}>@{settings.username}</Text>
@@ -225,7 +254,25 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
-  avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  avatarImage: { width: 60, height: 60, borderRadius: 30 },
+  avatarEditBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   name: { fontSize: 19, fontWeight: '800' },
   username: { fontSize: 13, fontWeight: '600', marginTop: 1 },
   bio: { fontSize: 13, marginTop: 4 },

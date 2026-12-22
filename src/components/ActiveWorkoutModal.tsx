@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   Modal,
   Pressable,
   SafeAreaView,
@@ -10,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
 import { Workout } from '../types/hevy';
@@ -38,6 +40,8 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
     restRemaining,
     isRestRunning,
     updateActiveWorkoutMeta,
+    addPhotoToActiveWorkout,
+    removePhotoFromActiveWorkout,
     addExerciseToActiveWorkout,
     removeExerciseFromActiveWorkout,
     addSetToActiveWorkout,
@@ -98,6 +102,40 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
         },
       },
     ]);
+  };
+
+  const handlePickPhoto = async (source: 'camera' | 'library') => {
+    try {
+      if (source === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Permission Needed', 'Camera access is required to take a workout photo.');
+          return;
+        }
+        const res = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
+        });
+        if (!res.canceled && res.assets[0]?.uri) {
+          addPhotoToActiveWorkout(res.assets[0].uri);
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Permission Needed', 'Photo library access is required to attach a photo.');
+          return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
+        });
+        if (!res.canceled && res.assets[0]?.uri) {
+          addPhotoToActiveWorkout(res.assets[0].uri);
+        }
+      }
+    } catch {
+      Alert.alert('Photo Error', 'Could not open camera or photo library.');
+    }
   };
 
   return (
@@ -184,6 +222,40 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
               style={[styles.workoutNotesInput, { color: theme.textSecondary }]}
               multiline
             />
+
+            {/* Workout Photos */}
+            <View style={styles.photoActionsRow}>
+              <Pressable
+                onPress={() => handlePickPhoto('library')}
+                style={[styles.photoBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+              >
+                <Ionicons name="image-outline" size={16} color={theme.primary} />
+                <Text style={[styles.photoBtnText, { color: theme.primary }]}>Add Photo</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => handlePickPhoto('camera')}
+                style={[styles.photoBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+              >
+                <Ionicons name="camera-outline" size={16} color={theme.primary} />
+                <Text style={[styles.photoBtnText, { color: theme.primary }]}>Take Photo</Text>
+              </Pressable>
+            </View>
+
+            {activeWorkout.photos && activeWorkout.photos.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoStrip}>
+                {activeWorkout.photos.map((uri) => (
+                  <View key={uri} style={styles.photoThumbWrap}>
+                    <Image source={{ uri }} style={styles.photoThumb} />
+                    <Pressable
+                      onPress={() => removePhotoFromActiveWorkout(uri)}
+                      style={[styles.removePhotoBtn, { backgroundColor: theme.danger }]}
+                    >
+                      <Ionicons name="close" size={12} color="#FFF" />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
           </View>
 
           {/* Exercises */}
@@ -421,6 +493,30 @@ const styles = StyleSheet.create({
   metaCard: { borderRadius: 14, padding: 14, borderWidth: 1 },
   workoutTitleInput: { fontSize: 18, fontWeight: '700', paddingVertical: 4 },
   workoutNotesInput: { fontSize: 14, marginTop: 4, minHeight: 28 },
+  photoActionsRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  photoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  photoBtnText: { fontSize: 13, fontWeight: '700' },
+  photoStrip: { gap: 10, paddingTop: 12 },
+  photoThumbWrap: { position: 'relative' },
+  photoThumb: { width: 84, height: 84, borderRadius: 10 },
+  removePhotoBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyCard: {
     borderRadius: 16,
     padding: 32,

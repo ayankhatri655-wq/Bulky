@@ -50,6 +50,8 @@ interface HevyContextValue {
   discardActiveWorkout: () => void;
   finishActiveWorkout: () => Workout | null;
   updateActiveWorkoutMeta: (patch: Partial<Pick<ActiveWorkout, 'title' | 'notes'>>) => void;
+  addPhotoToActiveWorkout: (uri: string) => void;
+  removePhotoFromActiveWorkout: (uri: string) => void;
   addExerciseToActiveWorkout: (exerciseId: string) => void;
   removeExerciseFromActiveWorkout: (workoutExerciseId: string) => void;
   addSetToActiveWorkout: (workoutExerciseId: string) => void;
@@ -280,6 +282,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
       id: generateId('w'),
       title: activeWorkout.title.trim() || 'Workout',
       notes: activeWorkout.notes.trim() || undefined,
+      photos: activeWorkout.photos?.length ? activeWorkout.photos : undefined,
       startedAt: activeWorkout.startedAt,
       endedAt: endedAt.toISOString(),
       durationSeconds,
@@ -301,6 +304,22 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const addPhotoToActiveWorkout = useCallback((uri: string) => {
+    setActiveWorkout((prev) => {
+      if (!prev) return prev;
+      const existing = prev.photos ?? [];
+      if (existing.includes(uri)) return prev;
+      return { ...prev, photos: [...existing, uri] };
+    });
+  }, []);
+
+  const removePhotoFromActiveWorkout = useCallback((uri: string) => {
+    setActiveWorkout((prev) => {
+      if (!prev) return prev;
+      return { ...prev, photos: (prev.photos ?? []).filter((p) => p !== uri) };
+    });
+  }, []);
 
   const addExerciseToActiveWorkout = useCallback(
     (exerciseId: string) => {
@@ -499,6 +518,8 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     discardActiveWorkout,
     finishActiveWorkout,
     updateActiveWorkoutMeta,
+    addPhotoToActiveWorkout,
+    removePhotoFromActiveWorkout,
     addExerciseToActiveWorkout,
     removeExerciseFromActiveWorkout,
     addSetToActiveWorkout,
