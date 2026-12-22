@@ -7,6 +7,7 @@ const EXERCISE_IMAGES: Record<string, ImageSourcePropType> = {
   'squat-barbell': require('../../assets/exercises/squat-barbell.jpg'),
   'bench-press-barbell': require('../../assets/exercises/bench-press-barbell.jpg'),
   'deadlift-barbell': require('../../assets/exercises/deadlift-barbell.jpg'),
+  'overhead-press-barbell': require('../../assets/exercises/overhead-press-barbell.jpg'),
   'pull-up': require('../../assets/exercises/pull-up.jpg'),
 };
 
