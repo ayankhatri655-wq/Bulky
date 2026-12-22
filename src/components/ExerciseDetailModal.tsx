@@ -21,6 +21,7 @@ import {
   formatWeight,
 } from '../utils/format';
 import { MuscleIllustration } from './MuscleIllustration';
+import { ExercisePoseIllustration } from './ExercisePoseIllustration';
 
 interface Props {
   exercise: Exercise | null;
@@ -176,16 +177,20 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
-            {/* Muscle Anatomy Illustration (Summary & How to) */}
+            {/* Muscle Anatomy Illustration (Summary) / Exercise Pose (How to) */}
             {(tab === 'summary' || tab === 'howto') && (
               <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <MuscleIllustration
-                  primaryMuscle={exercise.primaryMuscle}
-                  secondaryMuscles={exercise.secondaryMuscles}
-                />
+                {tab === 'howto' ? (
+                  <ExercisePoseIllustration exercise={exercise} />
+                ) : (
+                  <MuscleIllustration
+                    primaryMuscle={exercise.primaryMuscle}
+                    secondaryMuscles={exercise.secondaryMuscles}
+                  />
+                )}
                 <Text style={[styles.heroTitle, { color: theme.text }]}>{exercise.name}</Text>
                 <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
-                  Primary: <Text style={{ color: '#EF4444', fontWeight: '700' }}>{MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}</Text>
+                  Primary: <Text style={{ color: '#FF4D4D', fontWeight: '700' }}>{MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}</Text>
                   {exercise.secondaryMuscles.length > 0
                     ? `  ·  Secondary: ${exercise.secondaryMuscles.map((m) => MUSCLE_GROUP_LABELS[m]).join(', ')}`
                     : ''}
