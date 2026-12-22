@@ -13,42 +13,57 @@ import { Workout } from '../src/types/hevy';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+const BRAND_LETTERS = ['B', 'U', 'L', 'K', 'Y'] as const;
+
 function AppShell() {
   const { theme, ready, onboardingDone, completeOnboarding, activeWorkout } = useHevy();
   const insets = useSafeAreaInsets();
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
   const [showSplashAnim, setShowSplashAnim] = useState(true);
+
   const splashOpacity = useRef(new Animated.Value(1)).current;
-  const logoScale = useRef(new Animated.Value(0.76)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoOpacity = useRef(new Animated.Value(1)).current;
+  const logoTranslateX = useRef(new Animated.Value(0)).current;
+  const letterAnims = useRef(BRAND_LETTERS.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
     if (ready) {
       SplashScreen.hideAsync().catch(() => {});
       Animated.sequence([
-        Animated.parallel([
-          Animated.spring(logoScale, {
-            toValue: 1,
-            tension: 65,
-            friction: 8,
-            useNativeDriver: true,
-          }),
-          Animated.timing(logoOpacity, {
-            toValue: 1,
-            duration: 320,
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.delay(380),
+        // 1. Logo blink
+        Animated.timing(logoOpacity, { toValue: 0.2, duration: 130, useNativeDriver: true }),
+        Animated.timing(logoOpacity, { toValue: 1, duration: 130, useNativeDriver: true }),
+        Animated.timing(logoOpacity, { toValue: 0.2, duration: 120, useNativeDriver: true }),
+        Animated.timing(logoOpacity, { toValue: 1, duration: 140, useNativeDriver: true }),
+        // 2. Slide logo to left side
+        Animated.spring(logoTranslateX, {
+          toValue: -74,
+          tension: 65,
+          friction: 9,
+          useNativeDriver: true,
+        }),
+        // 3. Reveal B U L K Y one by one
+        Animated.stagger(
+          85,
+          letterAnims.map((anim) =>
+            Animated.timing(anim, {
+              toValue: 1,
+              duration: 180,
+              useNativeDriver: true,
+            })
+          )
+        ),
+        // 4. Hold briefly & fade out
+        Animated.delay(450),
         Animated.timing(splashOpacity, {
           toValue: 0,
-          duration: 320,
+          duration: 300,
           useNativeDriver: true,
         }),
       ]).start(() => setShowSplashAnim(false));
     }
-  }, [ready, logoOpacity, logoScale, splashOpacity]);
+  }, [ready, letterAnims, logoOpacity, logoTranslateX, splashOpacity]);
 
   React.useEffect(() => {
     if (activeWorkout) {
@@ -114,15 +129,40 @@ function AppShell() {
           pointerEvents="none"
           style={[styles.splashOverlay, { opacity: splashOpacity }]}
         >
-          <Animated.View
-            style={[
-              styles.splashInner,
-              { opacity: logoOpacity, transform: [{ scale: logoScale }] },
-            ]}
-          >
-            <Image source={require('../assets/icon.png')} style={styles.splashLogo} />
-            <Text style={styles.splashBrand}>BULKY</Text>
-          </Animated.View>
+          <View style={styles.splashRow}>
+            <Animated.View
+              style={{
+                opacity: logoOpacity,
+                transform: [{ translateX: logoTranslateX }],
+              }}
+            >
+              <Image source={require('../assets/icon.png')} style={styles.splashLogo} />
+            </Animated.View>
+
+            <View style={styles.lettersWrap}>
+              {BRAND_LETTERS.map((ch, idx) => (
+                <Animated.Text
+                  key={ch}
+                  style={[
+                    styles.splashLetter,
+                    {
+                      opacity: letterAnims[idx],
+                      transform: [
+                        {
+                          translateY: letterAnims[idx].interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [8, 0],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  {ch}
+                </Animated.Text>
+              ))}
+            </View>
+          </View>
         </Animated.View>
       )}
     </View>
@@ -168,12 +208,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 999,
   },
-  splashInner: { alignItems: 'center', gap: 14 },
-  splashLogo: { width: 96, height: 96, borderRadius: 24 },
-  splashBrand: {
+  splashRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    width: 260,
+    height: 84,
+  },
+  splashLogo: { width: 64, height: 64, borderRadius: 16 },
+  lettersWrap: {
+    position: 'absolute',
+    left: 108,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  splashLetter: {
     color: '#F5F7FA',
-    fontSize: 20,
+    fontSize: 30,
     fontWeight: '900',
-    letterSpacing: 4,
+    letterSpacing: 1.5,
   },
 });

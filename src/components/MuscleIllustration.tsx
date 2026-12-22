@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
+import Svg, { Ellipse, G, Path } from 'react-native-svg';
 import { MuscleGroup } from '../types/hevy';
 
 interface Props {
@@ -9,238 +9,255 @@ interface Props {
 }
 
 export function MuscleIllustration({ primaryMuscle, secondaryMuscles }: Props) {
-  const fillFor = (muscles: MuscleGroup[]) => {
+  const cyanBase = '#1CD2F2';
+  const cyanShadow = '#0FA6C4';
+  const shortsWhite = '#F8FAFC';
+  const shortsShadow = '#CBD5E1';
+  const stroke = '#0A0E17';
+
+  const fillFor = (muscles: MuscleGroup[], fallback = cyanBase) => {
     if (muscles.includes(primaryMuscle)) return '#EF4444';
     if (muscles.some((m) => secondaryMuscles.includes(m))) return '#F97316';
-    return '#26303D';
+    return fallback;
   };
-
-  const stroke = '#0B0E14';
-  const bodyBase = '#1E2530';
 
   return (
     <View style={styles.wrap}>
-      {/* FRONT ANATOMICAL VIEW */}
+      {/* FRONT VIEW — Athletic Cyan & White Dummy */}
       <View style={styles.figureCol}>
-        <Svg width={132} height={210} viewBox="0 0 160 260">
-          <G stroke={stroke} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round">
-            {/* Head & Neck */}
-            <Path
-              d="M80 10 C70 10 65 18 66 28 C67 36 72 42 80 42 C88 42 93 36 94 28 C95 18 90 10 80 10 Z"
-              fill={bodyBase}
-            />
-            <Path d="M72 40 L70 52 L90 52 L88 40 Z" fill={bodyBase} />
+        <Svg width={140} height={225} viewBox="0 0 160 265">
+          {/* Ground Shadow */}
+          <Ellipse cx="80" cy="256" rx="42" ry="6" fill="rgba(0,0,0,0.45)" />
 
-            {/* Traps (Front collar) */}
+          <G stroke={stroke} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round">
+            {/* Head & Ears */}
             <Path
-              d="M70 50 L50 56 L62 60 L74 54 Z M90 50 L110 56 L98 60 L86 54 Z"
+              d="M80 10 C69 10 64 18 65 29 C66 38 72 44 80 44 C88 44 94 38 95 29 C96 18 91 10 80 10 Z"
+              fill={cyanBase}
+            />
+            {/* Neck */}
+            <Path d="M71 42 L68 53 L92 53 L89 42 Z" fill={cyanShadow} />
+
+            {/* Traps */}
+            <Path
+              d="M68 51 L48 58 L62 61 L74 54 Z M92 51 L112 58 L98 61 L86 54 Z"
               fill={fillFor(['traps'])}
             />
 
             {/* Shoulders (Deltoids) */}
             <Path
-              d="M50 56 C38 56 32 64 33 76 C37 78 44 76 48 70 L52 60 Z"
+              d="M48 58 C34 59 28 68 30 80 C35 82 42 79 46 72 L50 61 Z"
               fill={fillFor(['shoulders'])}
             />
             <Path
-              d="M110 56 C122 56 128 64 127 76 C123 78 116 76 112 70 L108 60 Z"
+              d="M112 58 C126 59 132 68 130 80 C125 82 118 79 114 72 L110 61 Z"
               fill={fillFor(['shoulders'])}
             />
 
             {/* Chest (Pectorals) */}
             <Path
-              d="M79 56 L52 59 C49 67 50 78 58 82 C66 85 75 83 79 78 Z"
+              d="M79 56 L50 60 C46 69 48 80 58 84 C67 87 76 84 79 79 Z"
               fill={fillFor(['chest'])}
             />
             <Path
-              d="M81 56 L108 59 C111 67 110 78 102 82 C94 85 85 83 81 78 Z"
+              d="M81 56 L110 60 C114 69 112 80 102 84 C93 87 84 84 81 79 Z"
               fill={fillFor(['chest'])}
             />
 
             {/* Biceps */}
             <Path
-              d="M33 76 C28 84 27 96 31 105 L41 105 C44 96 45 84 44 75 Z"
+              d="M30 80 C24 89 23 101 28 110 L39 110 C42 100 43 88 42 78 Z"
               fill={fillFor(['biceps'])}
             />
             <Path
-              d="M127 76 C132 84 133 96 129 105 L119 105 C116 96 115 84 116 75 Z"
+              d="M130 80 C136 89 137 101 132 110 L121 110 C118 100 117 88 118 78 Z"
               fill={fillFor(['biceps'])}
             />
 
             {/* Forearms & Hands */}
             <Path
-              d="M30 105 C25 116 24 128 26 138 L34 139 C37 128 40 116 41 105 Z"
+              d="M27 110 C21 121 20 133 22 143 L31 144 C34 133 38 121 39 110 Z"
               fill={fillFor(['forearms'])}
             />
             <Path
-              d="M130 105 C135 116 136 128 134 138 L126 139 C123 128 120 116 119 105 Z"
+              d="M133 110 C139 121 140 133 138 143 L129 144 C126 133 122 121 121 110 Z"
               fill={fillFor(['forearms'])}
             />
-            <Path d="M26 138 L22 152 L29 154 L34 140 Z" fill={bodyBase} />
-            <Path d="M134 138 L138 152 L131 154 L126 140 Z" fill={bodyBase} />
+            <Path d="M22 143 L18 158 L26 160 L31 145 Z" fill={cyanShadow} />
+            <Path d="M138 143 L142 158 L134 160 L129 145 Z" fill={cyanShadow} />
 
-            {/* Abdominals & Obliques */}
+            {/* Abdominals (6-pack + Obliques) */}
             <Path
-              d="M62 83 L79 81 L79 132 L66 130 C63 115 61 98 62 83 Z"
+              d="M61 84 L79 82 L79 128 L64 126 C61 112 60 98 61 84 Z"
               fill={fillFor(['abdominals'])}
             />
             <Path
-              d="M98 83 L81 81 L81 132 L94 130 C97 115 99 98 98 83 Z"
+              d="M99 84 L81 82 L81 128 L96 126 C99 112 100 98 99 84 Z"
               fill={fillFor(['abdominals'])}
             />
             <Path
-              d="M54 81 L62 83 C61 100 62 116 65 130 L56 126 C53 112 52 96 54 81 Z"
-              fill={fillFor(['abdominals'])}
+              d="M52 82 L61 84 C60 100 61 114 64 126 L54 123 C51 110 50 96 52 82 Z"
+              fill={fillFor(['abdominals'], cyanShadow)}
             />
             <Path
-              d="M106 81 L98 83 C99 100 98 116 95 130 L104 126 C107 112 108 96 106 81 Z"
-              fill={fillFor(['abdominals'])}
+              d="M108 82 L99 84 C100 100 99 114 96 126 L106 123 C109 110 110 96 108 82 Z"
+              fill={fillFor(['abdominals'], cyanShadow)}
             />
 
-            {/* Pelvis / Shorts */}
+            {/* White Athletic Compression Shorts */}
             <Path
-              d="M56 128 L104 128 L108 150 L84 152 L80 144 L76 152 L52 150 Z"
-              fill="#171C24"
+              d="M53 124 L107 124 L111 164 L86 166 L80 152 L74 166 L49 164 Z"
+              fill={shortsWhite}
             />
+            {/* Waistband */}
+            <Path d="M53 124 L107 124 L108 131 L52 131 Z" fill={shortsShadow} />
 
             {/* Quadriceps */}
             <Path
-              d="M52 150 C48 168 49 188 55 202 L72 202 C75 186 76 168 76 152 Z"
-              fill={fillFor(['quadriceps', 'full_body', 'cardio'])}
+              d="M49 164 C46 178 48 194 54 205 L73 205 C76 190 76 176 74 166 Z"
+              fill={fillFor(['quadriceps', 'full_body', 'cardio'], shortsWhite)}
             />
             <Path
-              d="M108 150 C112 168 111 188 105 202 L88 202 C85 186 84 168 84 152 Z"
-              fill={fillFor(['quadriceps', 'full_body', 'cardio'])}
+              d="M111 164 C114 178 112 194 106 205 L87 205 C84 190 84 176 86 166 Z"
+              fill={fillFor(['quadriceps', 'full_body', 'cardio'], shortsWhite)}
             />
 
             {/* Inner Thighs (Adductors) */}
             <Path
-              d="M76 152 L80 166 L74 190 L72 174 Z M84 152 L80 166 L86 190 L88 174 Z"
-              fill={fillFor(['adductors', 'abductors'])}
+              d="M74 166 L80 176 L73 196 Z M86 166 L80 176 L87 196 Z"
+              fill={fillFor(['adductors', 'abductors'], shortsShadow)}
             />
 
-            {/* Knees & Shins / Calves */}
-            <Path d="M55 202 L72 202 L70 214 L57 214 Z" fill={bodyBase} />
-            <Path d="M105 202 L88 202 L90 214 L103 214 Z" fill={bodyBase} />
+            {/* Knees */}
+            <Path d="M54 205 L73 205 L71 215 L56 215 Z" fill={shortsShadow} />
+            <Path d="M106 205 L87 205 L89 215 L104 215 Z" fill={shortsShadow} />
+
+            {/* Lower Legs / Calves */}
             <Path
-              d="M57 214 C53 226 54 238 58 248 L67 248 C70 238 71 226 70 214 Z"
+              d="M56 215 C51 227 52 239 57 249 L68 249 C71 239 72 227 71 215 Z"
               fill={fillFor(['calves', 'cardio'])}
             />
             <Path
-              d="M103 214 C107 226 106 238 102 248 L93 248 C90 238 89 226 90 214 Z"
+              d="M104 215 C109 227 108 239 103 249 L92 249 C89 239 88 227 89 215 Z"
               fill={fillFor(['calves', 'cardio'])}
             />
+
             {/* Feet */}
-            <Path d="M58 248 L52 256 L68 256 L67 248 Z" fill={bodyBase} />
-            <Path d="M102 248 L108 256 L92 256 L93 248 Z" fill={bodyBase} />
+            <Path d="M57 249 L49 257 L69 257 L68 249 Z" fill={cyanShadow} />
+            <Path d="M103 249 L111 257 L91 257 L92 249 Z" fill={cyanShadow} />
           </G>
         </Svg>
         <Text style={styles.viewLabel}>Front</Text>
       </View>
 
-      {/* BACK ANATOMICAL VIEW */}
+      {/* BACK VIEW — Athletic Cyan & White Dummy */}
       <View style={styles.figureCol}>
-        <Svg width={132} height={210} viewBox="0 0 160 260">
-          <G stroke={stroke} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round">
+        <Svg width={140} height={225} viewBox="0 0 160 265">
+          {/* Ground Shadow */}
+          <Ellipse cx="80" cy="256" rx="42" ry="6" fill="rgba(0,0,0,0.45)" />
+
+          <G stroke={stroke} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round">
             {/* Head & Neck */}
             <Path
-              d="M80 10 C70 10 65 18 66 28 C67 36 72 42 80 42 C88 42 93 36 94 28 C95 18 90 10 80 10 Z"
-              fill={bodyBase}
+              d="M80 10 C69 10 64 18 65 29 C66 38 72 44 80 44 C88 44 94 38 95 29 C96 18 91 10 80 10 Z"
+              fill={cyanBase}
             />
-            <Path d="M72 40 L70 50 L90 50 L88 40 Z" fill={bodyBase} />
+            <Path d="M71 42 L69 51 L91 51 L89 42 Z" fill={cyanShadow} />
 
             {/* Traps */}
             <Path
-              d="M70 48 L50 56 L68 68 L80 76 L92 68 L110 56 L90 48 Z"
+              d="M69 49 L48 58 L67 70 L80 78 L93 70 L112 58 L91 49 Z"
               fill={fillFor(['traps'])}
             />
 
-            {/* Rear Delts (Shoulders) */}
+            {/* Rear Delts */}
             <Path
-              d="M50 56 C38 56 32 64 33 76 C37 78 44 76 48 70 L53 60 Z"
+              d="M48 58 C34 59 28 68 30 80 C35 82 42 79 46 72 L51 61 Z"
               fill={fillFor(['shoulders'])}
             />
             <Path
-              d="M110 56 C122 56 128 64 127 76 C123 78 116 76 112 70 L107 60 Z"
+              d="M112 58 C126 59 132 68 130 80 C125 82 118 79 114 72 L109 61 Z"
               fill={fillFor(['shoulders'])}
             />
 
             {/* Upper Back */}
             <Path
-              d="M53 60 L68 68 L80 76 L92 68 L107 60 L103 86 L80 90 L57 86 Z"
+              d="M51 61 L67 70 L80 78 L93 70 L109 61 L105 88 L80 92 L55 88 Z"
               fill={fillFor(['upper_back'])}
             />
 
             {/* Lats */}
             <Path
-              d="M50 72 L57 86 L62 112 L52 104 C48 94 47 82 50 72 Z"
-              fill={fillFor(['lats'])}
+              d="M48 73 L55 88 L61 114 L50 105 C46 95 45 83 48 73 Z"
+              fill={fillFor(['lats'], cyanShadow)}
             />
             <Path
-              d="M110 72 L103 86 L98 112 L108 104 C112 94 113 82 110 72 Z"
-              fill={fillFor(['lats'])}
+              d="M112 73 L105 88 L99 114 L110 105 C114 95 115 83 112 73 Z"
+              fill={fillFor(['lats'], cyanShadow)}
             />
 
             {/* Lower Back */}
             <Path
-              d="M62 88 L80 90 L98 88 L95 124 L80 128 L65 124 Z"
+              d="M61 90 L80 92 L99 90 L96 124 L80 127 L64 124 Z"
               fill={fillFor(['lower_back'])}
             />
 
             {/* Triceps */}
             <Path
-              d="M33 76 C28 84 27 96 31 105 L41 105 C44 96 45 84 44 75 Z"
+              d="M30 80 C24 89 23 101 28 110 L39 110 C42 100 43 88 42 78 Z"
               fill={fillFor(['triceps'])}
             />
             <Path
-              d="M127 76 C132 84 133 96 129 105 L119 105 C116 96 115 84 116 75 Z"
+              d="M130 80 C136 89 137 101 132 110 L121 110 C118 100 117 88 118 78 Z"
               fill={fillFor(['triceps'])}
             />
 
             {/* Forearms & Hands */}
             <Path
-              d="M30 105 C25 116 24 128 26 138 L34 139 C37 128 40 116 41 105 Z"
+              d="M27 110 C21 121 20 133 22 143 L31 144 C34 133 38 121 39 110 Z"
               fill={fillFor(['forearms'])}
             />
             <Path
-              d="M130 105 C135 116 136 128 134 138 L126 139 C123 128 120 116 119 105 Z"
+              d="M133 110 C139 121 140 133 138 143 L129 144 C126 133 122 121 121 110 Z"
               fill={fillFor(['forearms'])}
             />
-            <Path d="M26 138 L22 152 L29 154 L34 140 Z" fill={bodyBase} />
-            <Path d="M134 138 L138 152 L131 154 L126 140 Z" fill={bodyBase} />
+            <Path d="M22 143 L18 158 L26 160 L31 145 Z" fill={cyanShadow} />
+            <Path d="M138 143 L142 158 L134 160 L129 145 Z" fill={cyanShadow} />
 
-            {/* Glutes */}
+            {/* Glutes (White Shorts) */}
             <Path
-              d="M54 124 L79 128 L79 156 C66 158 55 152 52 142 Z"
-              fill={fillFor(['glutes', 'abductors'])}
+              d="M53 124 L79 127 L79 158 C65 160 54 154 51 143 Z"
+              fill={fillFor(['glutes', 'abductors'], shortsWhite)}
             />
             <Path
-              d="M106 124 L81 128 L81 156 C94 158 105 152 108 142 Z"
-              fill={fillFor(['glutes', 'abductors'])}
+              d="M107 124 L81 127 L81 158 C95 160 106 154 109 143 Z"
+              fill={fillFor(['glutes', 'abductors'], shortsWhite)}
             />
+            <Path d="M53 124 L107 124 L108 131 L52 131 Z" fill={shortsShadow} />
 
             {/* Hamstrings */}
             <Path
-              d="M52 150 C49 168 50 188 55 202 L73 202 C75 186 76 168 76 154 Z"
-              fill={fillFor(['hamstrings', 'full_body'])}
+              d="M51 152 C47 170 49 190 55 205 L73 205 C76 189 76 170 76 156 Z"
+              fill={fillFor(['hamstrings', 'full_body'], shortsWhite)}
             />
             <Path
-              d="M108 150 C111 168 110 188 105 202 L87 202 C85 186 84 168 84 154 Z"
-              fill={fillFor(['hamstrings', 'full_body'])}
+              d="M109 152 C113 170 111 190 105 205 L87 205 C84 189 84 170 84 156 Z"
+              fill={fillFor(['hamstrings', 'full_body'], shortsWhite)}
             />
 
             {/* Calves */}
             <Path
-              d="M55 206 C51 220 53 236 58 248 L67 248 C71 236 72 220 71 206 Z"
+              d="M55 208 C50 222 52 238 57 249 L68 249 C72 238 73 222 72 208 Z"
               fill={fillFor(['calves', 'cardio'])}
             />
             <Path
-              d="M105 206 C109 220 107 236 102 248 L93 248 C89 236 88 220 89 206 Z"
+              d="M105 208 C110 222 108 238 103 249 L92 249 C88 238 87 222 88 208 Z"
               fill={fillFor(['calves', 'cardio'])}
             />
+
             {/* Feet */}
-            <Path d="M58 248 L54 256 L68 256 L67 248 Z" fill={bodyBase} />
-            <Path d="M102 248 L106 256 L92 256 L93 248 Z" fill={bodyBase} />
+            <Path d="M57 249 L52 257 L69 257 L68 249 Z" fill={cyanShadow} />
+            <Path d="M103 249 L108 257 L91 257 L92 249 Z" fill={cyanShadow} />
           </G>
         </Svg>
         <Text style={styles.viewLabel}>Back</Text>
@@ -250,7 +267,7 @@ export function MuscleIllustration({ primaryMuscle, secondaryMuscles }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', justifyContent: 'center', gap: 20, paddingVertical: 4 },
+  wrap: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingVertical: 4 },
   figureCol: { alignItems: 'center', gap: 4 },
-  viewLabel: { color: '#6E6E73', fontSize: 11, fontWeight: '700' },
+  viewLabel: { color: '#9BA3B0', fontSize: 11, fontWeight: '700' },
 });
