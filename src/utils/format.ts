@@ -18,6 +18,9 @@ export function toKg(value: number, unit: WeightUnit): number {
 
 export function formatWeight(kg: number, unit: WeightUnit): string {
   const val = convertWeight(kg, unit);
+  if (val >= 1000) {
+    return `${Math.round(val).toLocaleString()} ${unit}`;
+  }
   return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)} ${unit}`;
 }
 

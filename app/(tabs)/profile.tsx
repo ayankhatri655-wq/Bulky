@@ -1,9 +1,22 @@
-import React, { useMemo } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useNavigation } from 'expo-router';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { ACCENT_THEMES } from '../../src/constants/theme';
+import { MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { AccentTheme } from '../../src/types/hevy';
 import {
   computeWorkoutCompletedSets,
@@ -14,20 +27,86 @@ import {
 } from '../../src/utils/format';
 
 const REST_PRESETS = [60, 90, 120, 180];
+const GOAL_PRESETS = [2, 3, 4, 5, 6];
 
 export default function ProfileScreen() {
-  const { theme, settings, workouts, routines, updateSettings, resetAllData } = useHevy();
+  const navigation = useNavigation();
+  const {
+    theme,
+    settings,
+    workouts,
+    routines,
+    getExerciseById,
+    updateSettings,
+    resetAllData,
+  } = useHevy();
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState(settings.name);
+  const [usernameDraft, setUsernameDraft] = useState(settings.username);
+  const [bioDraft, setBioDraft] = useState(settings.bio);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={() => setSettingsOpen(true)}
+          hitSlop={12}
+          style={{ marginRight: 16 }}
+        >
+          <Ionicons name="settings-outline" size={23} color={theme.text} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, theme.text]);
+
+  const openEditProfile = () => {
+    setNameDraft(settings.name);
+    setUsernameDraft(settings.username);
+    setBioDraft(settings.bio);
+    setEditProfileOpen(true);
+  };
+
+  const handleSaveProfile = () => {
+    updateSettings({
+      name: nameDraft.trim() || 'Athlete',
+      username: usernameDraft.trim().replace(/^@+/, '') || 'hevy_lifter',
+      bio: bioDraft.trim(),
+    });
+    setEditProfileOpen(false);
+  };
 
   const stats = useMemo(() => {
     let totalVolumeKg = 0;
     let totalSets = 0;
     let totalDuration = 0;
+    const muscleCounts: Record<string, number> = {};
+
+    const now = Date.now();
+    const weekAgo = now - 7 * 86400000;
+    let weeklyWorkouts = 0;
 
     for (const w of workouts) {
       totalVolumeKg += computeWorkoutVolumeKg(w);
       totalSets += computeWorkoutCompletedSets(w);
       totalDuration += w.durationSeconds;
+      if (new Date(w.startedAt).getTime() >= weekAgo) {
+        weeklyWorkouts += 1;
+      }
+      for (const ex of w.exercises) {
+        const info = getExerciseById(ex.exerciseId);
+        if (info) {
+          const completedCount = ex.sets.filter((s) => s.completed).length;
+          muscleCounts[info.primaryMuscle] = (muscleCounts[info.primaryMuscle] ?? 0) + completedCount;
+        }
+      }
     }
+
+    const topMuscles = Object.entries(muscleCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const maxMuscleSets = Math.max(1, ...topMuscles.map((m) => m[1]));
 
     // Last 7 days volume bars
     const today = new Date();
@@ -44,19 +123,17 @@ export default function ProfileScreen() {
 
     const maxVol = Math.max(1, ...days.map((d) => d.vol));
 
-    return { totalVolumeKg, totalSets, totalDuration, days, maxVol };
-  }, [workouts]);
-
-  const handleReset = () => {
-    Alert.alert(
-      'Reset App Data?',
-      'This will restore the default sample workouts, routines, and exercises.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset', style: 'destructive', onPress: () => resetAllData() },
-      ]
-    );
-  };
+    return {
+      totalVolumeKg,
+      totalSets,
+      totalDuration,
+      weeklyWorkouts,
+      topMuscles,
+      maxMuscleSets,
+      days,
+      maxVol,
+    };
+  }, [workouts, getExerciseById]);
 
   const handlePickAvatar = async () => {
     try {
@@ -79,12 +156,35 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleReset = () => {
+    Alert.alert(
+      'Reset App Data?',
+      'This will restore the default sample workouts, routines, and exercises.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: () => {
+            resetAllData();
+            setSettingsOpen(false);
+          },
+        },
+      ]
+    );
+  };
+
+  const goalPct = Math.min(
+    100,
+    Math.round((stats.weeklyWorkouts / Math.max(1, settings.weeklyGoalWorkouts)) * 100)
+  );
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={styles.content}
     >
-      {/* Profile Header */}
+      {/* Profile Header Card */}
       <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <Pressable onPress={handlePickAvatar} style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
           {settings.avatarUri ? (
@@ -96,10 +196,40 @@ export default function ProfileScreen() {
             <Ionicons name="camera" size={11} color="#FFF" />
           </View>
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.name, { color: theme.text }]}>{settings.name}</Text>
+
+        <Pressable onPress={openEditProfile} style={{ flex: 1 }}>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
+              {settings.name}
+            </Text>
+            <Pressable
+              onPress={openEditProfile}
+              style={[styles.editChip, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+            >
+              <Ionicons name="pencil" size={12} color={theme.primary} />
+              <Text style={[styles.editChipText, { color: theme.primary }]}>Edit</Text>
+            </Pressable>
+          </View>
           <Text style={[styles.username, { color: theme.textSecondary }]}>@{settings.username}</Text>
-          <Text style={[styles.bio, { color: theme.textMuted }]}>{settings.bio}</Text>
+          <Text style={[styles.bio, { color: theme.textMuted }]}>
+            {settings.bio || 'Tap Edit to add a bio...'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Weekly Goal Progress */}
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.goalLeft}>
+            <Ionicons name="flame" size={18} color={theme.warning} />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>Weekly Goal</Text>
+          </View>
+          <Text style={[styles.goalVal, { color: theme.primary }]}>
+            {stats.weeklyWorkouts} / {settings.weeklyGoalWorkouts} workouts
+          </Text>
+        </View>
+        <View style={[styles.goalTrack, { backgroundColor: theme.surfaceHighlight }]}>
+          <View style={[styles.goalFill, { width: `${goalPct}%`, backgroundColor: theme.primary }]} />
         </View>
       </View>
 
@@ -159,118 +289,260 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* Settings */}
-      <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>SETTINGS</Text>
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {/* Weight Unit */}
-        <View style={styles.settingRow}>
-          <Text style={[styles.settingLabel, { color: theme.text }]}>Weight Unit</Text>
-          <View style={styles.segRow}>
-            {(['kg', 'lbs'] as const).map((u) => {
-              const active = settings.weightUnit === u;
+      {/* Top Muscles Trained */}
+      {stats.topMuscles.length > 0 && (
+        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Top Muscles Trained</Text>
+          <View style={{ gap: 10 }}>
+            {stats.topMuscles.map(([muscleKey, setCount]) => {
+              const pct = Math.round((setCount / stats.maxMuscleSets) * 100);
+              const label =
+                MUSCLE_GROUP_LABELS[muscleKey as keyof typeof MUSCLE_GROUP_LABELS] ?? muscleKey;
               return (
-                <Pressable
-                  key={u}
-                  onPress={() => updateSettings({ weightUnit: u })}
-                  style={[
-                    styles.segBtn,
-                    { backgroundColor: active ? theme.primary : theme.surfaceElevated },
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700' }}>
-                    {u.toUpperCase()}
-                  </Text>
-                </Pressable>
+                <View key={muscleKey} style={{ gap: 4 }}>
+                  <View style={styles.muscleRow}>
+                    <Text style={[styles.muscleLabel, { color: theme.textSecondary }]}>{label}</Text>
+                    <Text style={[styles.muscleCount, { color: theme.text }]}>{setCount} sets</Text>
+                  </View>
+                  <View style={[styles.goalTrack, { backgroundColor: theme.surfaceHighlight }]}>
+                    <View style={[styles.goalFill, { width: `${pct}%`, backgroundColor: theme.primary }]} />
+                  </View>
+                </View>
               );
             })}
           </View>
         </View>
+      )}
 
-        {/* Theme */}
-        <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          <Text style={[styles.settingLabel, { color: theme.text }]}>Appearance</Text>
-          <View style={styles.segRow}>
-            {(['dark', 'light'] as const).map((mode) => {
-              const active = settings.theme === mode;
-              return (
-                <Pressable
-                  key={mode}
-                  onPress={() => updateSettings({ theme: mode })}
-                  style={[
-                    styles.segBtn,
-                    { backgroundColor: active ? theme.primary : theme.surfaceElevated },
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700' }}>
-                    {mode === 'dark' ? 'Dark' : 'Light'}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Default Rest Timer */}
-        <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          <Text style={[styles.settingLabel, { color: theme.text }]}>Default Rest</Text>
-          <View style={styles.segRow}>
-            {REST_PRESETS.map((sec) => {
-              const active = settings.defaultRestSeconds === sec;
-              return (
-                <Pressable
-                  key={sec}
-                  onPress={() => updateSettings({ defaultRestSeconds: sec })}
-                  style={[
-                    styles.segBtn,
-                    { backgroundColor: active ? theme.primary : theme.surfaceElevated },
-                  ]}
-                >
-                  <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 12 }}>
-                    {sec}s
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Accent Color Theme */}
-        <View style={[styles.themeSection, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          <Text style={[styles.settingLabel, { color: theme.text }]}>Accent Theme</Text>
-          <View style={styles.themeGrid}>
-            {(Object.keys(ACCENT_THEMES) as AccentTheme[]).map((key) => {
-              const cfg = ACCENT_THEMES[key];
-              const color = settings.theme === 'dark' ? cfg.darkPrimary : cfg.lightPrimary;
-              const active = settings.accentTheme === key;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => updateSettings({ accentTheme: key })}
-                  style={[
-                    styles.themeChip,
-                    {
-                      backgroundColor: active ? theme.primarySoft : theme.surfaceElevated,
-                      borderColor: active ? color : theme.border,
-                    },
-                  ]}
-                >
-                  <View style={[styles.themeSwatch, { backgroundColor: color }]} />
-                  <Text style={[styles.themeChipText, { color: active ? theme.text : theme.textSecondary }]}>
-                    {cfg.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </View>
-
-      <Pressable
-        onPress={handleReset}
-        style={[styles.resetBtn, { backgroundColor: theme.dangerSoft }]}
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={editProfileOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setEditProfileOpen(false)}
       >
-        <Text style={[styles.resetText, { color: theme.danger }]}>Reset Sample Data</Text>
-      </Pressable>
+        <SafeAreaProvider>
+          <SafeAreaView
+            style={[styles.modalContainer, { backgroundColor: theme.background }]}
+            edges={['top', 'bottom']}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <Pressable onPress={() => setEditProfileOpen(false)}>
+                <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Edit Profile</Text>
+              <Pressable onPress={handleSaveProfile}>
+                <Text style={{ color: theme.primary, fontSize: 15, fontWeight: '700' }}>Save</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>DISPLAY NAME</Text>
+              <TextInput
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                placeholder="Your Name"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.fieldInput,
+                  { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border },
+                ]}
+              />
+
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>USERNAME</Text>
+              <TextInput
+                value={usernameDraft}
+                onChangeText={setUsernameDraft}
+                placeholder="username"
+                autoCapitalize="none"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.fieldInput,
+                  { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border },
+                ]}
+              />
+
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>BIO</Text>
+              <TextInput
+                value={bioDraft}
+                onChangeText={setBioDraft}
+                placeholder="Tell us about your training..."
+                placeholderTextColor={theme.textMuted}
+                multiline
+                style={[
+                  styles.fieldInput,
+                  styles.bioInput,
+                  { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border },
+                ]}
+              />
+            </ScrollView>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </Modal>
+
+      {/* Dedicated Settings Modal */}
+      <Modal
+        visible={settingsOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSettingsOpen(false)}
+      >
+        <SafeAreaProvider>
+          <SafeAreaView
+            style={[styles.modalContainer, { backgroundColor: theme.background }]}
+            edges={['top', 'bottom']}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <Pressable onPress={() => setSettingsOpen(false)} hitSlop={10}>
+                <Ionicons name="close" size={24} color={theme.text} />
+              </Pressable>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Settings</Text>
+              <View style={{ width: 24 }} />
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>APPEARANCE & THEME</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {/* Light / Dark Mode */}
+                <View style={styles.settingRow}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Mode</Text>
+                  <View style={styles.segRow}>
+                    {(['dark', 'light'] as const).map((mode) => {
+                      const active = settings.theme === mode;
+                      return (
+                        <Pressable
+                          key={mode}
+                          onPress={() => updateSettings({ theme: mode })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700' }}>
+                            {mode === 'dark' ? 'Dark' : 'Light'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Accent Color Theme */}
+                <View style={[styles.themeSection, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Accent Theme</Text>
+                  <View style={styles.themeGrid}>
+                    {(Object.keys(ACCENT_THEMES) as AccentTheme[]).map((key) => {
+                      const cfg = ACCENT_THEMES[key];
+                      const color = settings.theme === 'dark' ? cfg.darkPrimary : cfg.lightPrimary;
+                      const active = settings.accentTheme === key;
+                      return (
+                        <Pressable
+                          key={key}
+                          onPress={() => updateSettings({ accentTheme: key })}
+                          style={[
+                            styles.themeChip,
+                            {
+                              backgroundColor: active ? theme.primarySoft : theme.surfaceElevated,
+                              borderColor: active ? color : theme.border,
+                            },
+                          ]}
+                        >
+                          <View style={[styles.themeSwatch, { backgroundColor: color }]} />
+                          <Text style={[styles.themeChipText, { color: active ? theme.text : theme.textSecondary }]}>
+                            {cfg.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>WORKOUT PREFERENCES</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {/* Weight Unit */}
+                <View style={styles.settingRow}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Weight Unit</Text>
+                  <View style={styles.segRow}>
+                    {(['kg', 'lbs'] as const).map((u) => {
+                      const active = settings.weightUnit === u;
+                      return (
+                        <Pressable
+                          key={u}
+                          onPress={() => updateSettings({ weightUnit: u })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700' }}>
+                            {u.toUpperCase()}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Default Rest Timer */}
+                <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Default Rest</Text>
+                  <View style={styles.segRow}>
+                    {REST_PRESETS.map((sec) => {
+                      const active = settings.defaultRestSeconds === sec;
+                      return (
+                        <Pressable
+                          key={sec}
+                          onPress={() => updateSettings({ defaultRestSeconds: sec })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 12 }}>
+                            {sec}s
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Weekly Goal */}
+                <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Weekly Goal</Text>
+                  <View style={styles.segRow}>
+                    {GOAL_PRESETS.map((g) => {
+                      const active = settings.weeklyGoalWorkouts === g;
+                      return (
+                        <Pressable
+                          key={g}
+                          onPress={() => updateSettings({ weeklyGoalWorkouts: g })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 12 }}>
+                            {g}d
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={handleReset}
+                style={[styles.resetBtn, { backgroundColor: theme.dangerSoft }]}
+              >
+                <Text style={[styles.resetText, { color: theme.danger }]}>Reset Sample Data</Text>
+              </Pressable>
+            </ScrollView>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </Modal>
     </ScrollView>
   );
 }
@@ -287,14 +559,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  avatarImage: { width: 60, height: 60, borderRadius: 30 },
+  avatarImage: { width: 62, height: 62, borderRadius: 31 },
   avatarEditBadge: {
     position: 'absolute',
     bottom: -2,
@@ -305,9 +577,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { fontSize: 19, fontWeight: '800' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  name: { fontSize: 19, fontWeight: '800', flex: 1 },
+  editChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  editChipText: { fontSize: 12, fontWeight: '700' },
   username: { fontSize: 13, fontWeight: '600', marginTop: 1 },
-  bio: { fontSize: 13, marginTop: 4 },
+  bio: { fontSize: 13, marginTop: 4, lineHeight: 18 },
+  goalLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  goalVal: { fontSize: 13, fontWeight: '800' },
+  goalTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  goalFill: { height: '100%', borderRadius: 4 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statCard: { width: '48.5%', padding: 14, borderRadius: 14, borderWidth: 1 },
   statVal: { fontSize: 20, fontWeight: '800' },
@@ -322,6 +609,29 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, width: 18, justifyContent: 'flex-end', marginVertical: 4 },
   barFill: { width: '100%', borderRadius: 6 },
   barLabel: { fontSize: 12, fontWeight: '700' },
+  muscleRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  muscleLabel: { fontSize: 13, fontWeight: '600' },
+  muscleCount: { fontSize: 13, fontWeight: '700' },
+  modalContainer: { flex: 1 },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '700' },
+  modalScroll: { padding: 16, gap: 12, paddingBottom: 40 },
+  fieldLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, marginTop: 4 },
+  fieldInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+  },
+  bioInput: { minHeight: 84, textAlignVertical: 'top' },
   sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, marginTop: 4 },
   settingRow: {
     flexDirection: 'row',
@@ -345,6 +655,6 @@ const styles = StyleSheet.create({
   },
   themeSwatch: { width: 12, height: 12, borderRadius: 6 },
   themeChipText: { fontSize: 12, fontWeight: '700' },
-  resetBtn: { paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  resetBtn: { paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginTop: 8 },
   resetText: { fontSize: 15, fontWeight: '700' },
 });

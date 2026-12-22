@@ -27,7 +27,7 @@ import {
 } from '../../src/utils/format';
 
 export default function HomeScreen() {
-  const { theme, settings, workouts, getExerciseById, deleteWorkout, startEmptyWorkout } = useHevy();
+  const { theme, settings, workouts, activeWorkout, getExerciseById, deleteWorkout, startEmptyWorkout, startRoutineWorkout } = useHevy();
   const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
 
@@ -245,6 +245,37 @@ export default function HomeScreen() {
                 {new Date(selectedWorkout.startedAt).toLocaleString()}
               </Text>
 
+              <Pressable
+                onPress={() => {
+                  if (activeWorkout) {
+                    Alert.alert('Workout in Progress', 'Finish or discard your active workout first.');
+                    return;
+                  }
+                  startRoutineWorkout({
+                    id: selectedWorkout.routineId ?? selectedWorkout.id,
+                    title: selectedWorkout.title,
+                    updatedAt: new Date().toISOString(),
+                    exercises: selectedWorkout.exercises.map((ex) => ({
+                      id: ex.id,
+                      exerciseId: ex.exerciseId,
+                      restSeconds: ex.restSeconds,
+                      sets: ex.sets.map((s) => ({
+                        id: s.id,
+                        type: s.type,
+                        targetWeight: s.weight,
+                        targetReps: s.reps,
+                        bandColors: s.bandColors,
+                      })),
+                    })),
+                  });
+                  setSelectedWorkout(null);
+                }}
+                style={[styles.repeatBtn, { backgroundColor: theme.primarySoft }]}
+              >
+                <Ionicons name="refresh" size={16} color={theme.primary} />
+                <Text style={[styles.repeatBtnText, { color: theme.primary }]}>Repeat This Workout</Text>
+              </Pressable>
+
               {selectedWorkout.photos && selectedWorkout.photos.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.feedPhotoStrip}>
                   {selectedWorkout.photos.map((uri) => (
@@ -379,6 +410,15 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700', flex: 1, textAlign: 'center' },
   modalScroll: { padding: 16, gap: 12, paddingBottom: 40 },
   detailDate: { fontSize: 13, marginBottom: 4 },
+  repeatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  repeatBtnText: { fontSize: 14, fontWeight: '700' },
   feedPhotoStrip: { gap: 8 },
   feedPhoto: { width: 92, height: 92, borderRadius: 10 },
   detailPhoto: { width: 130, height: 130, borderRadius: 12 },
