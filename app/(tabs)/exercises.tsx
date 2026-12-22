@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
@@ -36,14 +36,32 @@ const MUSCLE_OPTIONS: MuscleGroup[] = [
 ];
 
 const EQUIPMENT_OPTIONS: Equipment[] = [
+  'resistance_band',
   'barbell',
   'dumbbell',
   'machine',
   'none',
   'kettlebell',
   'plate',
-  'resistance_band',
 ];
+
+const MUSCLE_ICONS: Partial<Record<MuscleGroup, keyof typeof Ionicons.glyphMap>> = {
+  chest: 'shield-outline',
+  shoulders: 'triangle-outline',
+  biceps: 'fitness-outline',
+  triceps: 'flash-outline',
+  forearms: 'hand-left-outline',
+  lats: 'git-branch-outline',
+  upper_back: 'layers-outline',
+  lower_back: 'accessibility-outline',
+  quadriceps: 'walk-outline',
+  hamstrings: 'footsteps-outline',
+  glutes: 'flame-outline',
+  calves: 'trending-up-outline',
+  abdominals: 'grid-outline',
+  full_body: 'body-outline',
+  cardio: 'heart-outline',
+};
 
 export default function ExercisesScreen() {
   const { theme, exercises, addCustomExercise } = useHevy();
@@ -181,7 +199,7 @@ export default function ExercisesScreen() {
         </ScrollView>
       </View>
 
-      <FlatList
+      <FlashList
         data={filtered}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -191,7 +209,15 @@ export default function ExercisesScreen() {
             style={[styles.row, { borderBottomColor: theme.border }]}
           >
             <View style={[styles.iconBox, { backgroundColor: theme.primarySoft }]}>
-              <Ionicons name="barbell-outline" size={20} color={theme.primary} />
+              <Ionicons
+                name={
+                  item.equipment === 'resistance_band'
+                    ? 'fitness-outline'
+                    : MUSCLE_ICONS[item.primaryMuscle] ?? 'barbell-outline'
+                }
+                size={20}
+                color={theme.primary}
+              />
             </View>
             <View style={styles.rowText}>
               <View style={styles.nameRow}>

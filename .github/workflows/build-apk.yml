@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
   workflow_dispatch:
 
 permissions:
@@ -40,26 +40,55 @@ jobs:
         run: pnpm typecheck
 
       - name: Generate Android project (Expo Prebuild)
+        env:
+          APP_VARIANT: ${{ github.ref_name == 'beta' && 'beta' || 'production' }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build Release APK
+      - name: Build Release APK (arm64-v8a)
         working-directory: android
+        env:
+          APP_VARIANT: ${{ github.ref_name == 'beta' && 'beta' || 'production' }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK for Release
+        run: |
+          if [ "${{ github.ref_name }}" = "beta" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk Bulky-Beta-v1.1.apk
+          else
+            cp android/app/build/outputs/apk/release/app-release.apk Bulky.apk
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hevy-android-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ${{ github.ref_name == 'beta' && 'Bulky-Beta-apk' || 'Bulky-android-apk' }}
+          path: ${{ github.ref_name == 'beta' && 'Bulky-Beta-v1.1.apk' || 'Bulky.apk' }}
           if-no-files-found: error
 
-      - name: Publish APK to GitHub Release (latest)
+      - name: Publish Beta APK to GitHub Release (beta)
+        if: github.ref_name == 'beta'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta
+          name: Bulky Beta v1.1
+          prerelease: true
+          make_latest: false
+          files: Bulky-Beta-v1.1.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Stable APK to GitHub Release (latest)
+        if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest Android Build
+          name: Bulky Latest Android Build
           prerelease: true
           make_latest: true
-          files: android/app/build/outputs/apk/release/app-release.apk
+          files: Bulky.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -3,9 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
   ActiveWorkout,
+  BodyMeasurement,
   Exercise,
+  ProgressPhoto,
   Routine,
   SetType,
+  SyncStatus,
   UserSettings,
   Workout,
   WorkoutExercise,
@@ -14,19 +17,24 @@ import {
 import { DEFAULT_EXERCISES, DEFAULT_ROUTINES, DEFAULT_WORKOUTS } from '../data/exercises';
 import { ThemePalette, getTheme } from '../constants/theme';
 import { computeExercisePR, generateId } from '../utils/format';
+import { supabase } from '../lib/supabase';
+import { BulkyPayload, pullAllFromCloud, pushAllToCloud } from '../services/sync';
 
 const STORAGE_KEYS = {
-  WORKOUTS: '@hevy_clone/workouts_v1',
-  ROUTINES: '@hevy_clone/routines_v1',
-  EXERCISES: '@hevy_clone/exercises_v1',
-  ACTIVE_WORKOUT: '@hevy_clone/active_workout_v1',
-  SETTINGS: '@hevy_clone/settings_v1',
-  PINNED_NOTES: '@hevy_clone/pinned_notes_v1',
+  WORKOUTS: '@bulky/workouts_v1',
+  ROUTINES: '@bulky/routines_v1',
+  EXERCISES: '@bulky/exercises_v1',
+  ACTIVE_WORKOUT: '@bulky/active_workout_v1',
+  SETTINGS: '@bulky/settings_v1',
+  PINNED_NOTES: '@bulky/pinned_notes_v1',
+  MEASUREMENTS: '@bulky/measurements_v1',
+  PROGRESS_PHOTOS: '@bulky/progress_photos_v1',
+  ONBOARDING_DONE: '@bulky/onboarding_done_v1',
 };
 
 const DEFAULT_SETTINGS: UserSettings = {
   name: 'Athlete',
-  username: 'hevy_lifter',
+  username: 'bulky_lifter',
   bio: 'Tracking progressive overload & PRs.',
   weightUnit: 'kg',
   defaultRestSeconds: 90,
@@ -43,6 +51,12 @@ interface HevyContextValue {
   routines: Routine[];
   exercises: Exercise[];
   pinnedNotes: Record<string, string>;
+  measurements: BodyMeasurement[];
+  progressPhotos: ProgressPhoto[];
+  onboardingDone: boolean;
+  authUser: { id: string; email?: string } | null;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
   activeWorkout: ActiveWorkout | null;
   restRemaining: number;
   restTotal: number;
@@ -71,6 +85,14 @@ interface HevyContextValue {
   deleteRoutine: (routineId: string) => void;
   addCustomExercise: (exercise: Omit<Exercise, 'id' | 'isCustom'>) => Exercise;
   setPinnedNote: (exerciseId: string, note: string) => void;
+  addMeasurement: (m: Omit<BodyMeasurement, 'id'>) => void;
+  deleteMeasurement: (id: string) => void;
+  addProgressPhoto: (p: Omit<ProgressPhoto, 'id'>) => void;
+  deleteProgressPhoto: (id: string) => void;
+  completeOnboarding: () => void;
+  syncNow: () => Promise<void>;
+  signOut: () => Promise<void>;
+  importBackupData: (payload: Partial<BulkyPayload>) => void;
   getExerciseById: (id: string) => Exercise | undefined;
   getPreviousSetsForExercise: (exerciseId: string) => WorkoutSet[];
   startRestTimer: (seconds?: number) => void;
@@ -87,6 +109,12 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   const [routines, setRoutines] = useState<Routine[]>(DEFAULT_ROUTINES);
   const [exercises, setExercises] = useState<Exercise[]>(DEFAULT_EXERCISES);
   const [pinnedNotes, setPinnedNotes] = useState<Record<string, string>>({});
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
+  const [progressPhotos, setProgressPhotos] = useState<ProgressPhoto[]>([]);
+  const [onboardingDone, setOnboardingDone] = useState(true);
+  const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
 
@@ -98,13 +126,16 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw] = await Promise.all([
+        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw, mRaw, ppRaw, obRaw] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.WORKOUTS),
           AsyncStorage.getItem(STORAGE_KEYS.ROUTINES),
           AsyncStorage.getItem(STORAGE_KEYS.EXERCISES),
           AsyncStorage.getItem(STORAGE_KEYS.ACTIVE_WORKOUT),
           AsyncStorage.getItem(STORAGE_KEYS.SETTINGS),
           AsyncStorage.getItem(STORAGE_KEYS.PINNED_NOTES),
+          AsyncStorage.getItem(STORAGE_KEYS.MEASUREMENTS),
+          AsyncStorage.getItem(STORAGE_KEYS.PROGRESS_PHOTOS),
+          AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
         ]);
         if (wRaw) setWorkouts(JSON.parse(wRaw));
         if (rRaw) {
@@ -122,6 +153,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
         if (aRaw) setActiveWorkout(JSON.parse(aRaw));
         if (sRaw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(sRaw) });
         if (pnRaw) setPinnedNotes(JSON.parse(pnRaw));
+        if (mRaw) setMeasurements(JSON.parse(mRaw));
+        if (ppRaw) setProgressPhotos(JSON.parse(ppRaw));
+        setOnboardingDone(obRaw === 'true');
       } catch {
         // Fallback to default seed data if storage fails
       } finally {
@@ -164,6 +198,63 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     AsyncStorage.setItem(STORAGE_KEYS.PINNED_NOTES, JSON.stringify(pinnedNotes)).catch(() => {});
   }, [pinnedNotes, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.MEASUREMENTS, JSON.stringify(measurements)).catch(() => {});
+  }, [measurements, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.PROGRESS_PHOTOS, JSON.stringify(progressPhotos)).catch(() => {});
+  }, [progressPhotos, ready]);
+
+  // Supabase Auth listener & initial cloud hydration with offline fallback
+  useEffect(() => {
+    if (!supabase || !ready) return;
+    let mounted = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted) return;
+      const u = data.session?.user;
+      if (u) {
+        setAuthUser({ id: u.id, email: u.email });
+        setSyncStatus('syncing');
+        try {
+          const cloud = await pullAllFromCloud(u.id);
+          if (cloud && mounted) {
+            if (cloud.settings) setSettings((prev) => ({ ...prev, ...cloud.settings }));
+            if (cloud.workouts?.length) setWorkouts(cloud.workouts);
+            if (cloud.routines?.length) setRoutines(cloud.routines);
+            if (cloud.measurements) setMeasurements(cloud.measurements);
+            if (cloud.progressPhotos) setProgressPhotos(cloud.progressPhotos);
+            if (cloud.pinnedNotes) setPinnedNotes((prev) => ({ ...prev, ...cloud.pinnedNotes }));
+            if (cloud.exercises?.length) {
+              setExercises((prev) => {
+                const ids = new Set(prev.map((e) => e.id));
+                return [...cloud.exercises!.filter((e) => !ids.has(e.id)), ...prev];
+              });
+            }
+          }
+          setSyncStatus('synced');
+          setLastSyncedAt(new Date().toISOString());
+        } catch {
+          setSyncStatus('offline');
+        }
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user;
+      setAuthUser(u ? { id: u.id, email: u.email } : null);
+      if (!u) setSyncStatus('idle');
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [ready]);
 
   // Rest timer countdown
   useEffect(() => {
@@ -535,12 +626,71 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const addMeasurement = useCallback((m: Omit<BodyMeasurement, 'id'>) => {
+    setMeasurements((prev) => [{ ...m, id: generateId('meas') }, ...prev]);
+  }, []);
+
+  const deleteMeasurement = useCallback((id: string) => {
+    setMeasurements((prev) => prev.filter((m) => m.id !== id));
+  }, []);
+
+  const addProgressPhoto = useCallback((p: Omit<ProgressPhoto, 'id'>) => {
+    setProgressPhotos((prev) => [{ ...p, id: generateId('photo') }, ...prev]);
+  }, []);
+
+  const deleteProgressPhoto = useCallback((id: string) => {
+    setProgressPhotos((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const completeOnboarding = useCallback(() => {
+    setOnboardingDone(true);
+    AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, 'true').catch(() => {});
+  }, []);
+
+  const syncNow = useCallback(async () => {
+    if (!authUser || !supabase) return;
+    setSyncStatus('syncing');
+    try {
+      await pushAllToCloud(authUser.id, authUser.email, {
+        settings,
+        exercises,
+        routines,
+        workouts,
+        measurements,
+        progressPhotos,
+        pinnedNotes,
+      });
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date().toISOString());
+    } catch {
+      setSyncStatus('error');
+    }
+  }, [authUser, settings, exercises, routines, workouts, measurements, progressPhotos, pinnedNotes]);
+
+  const signOut = useCallback(async () => {
+    if (supabase) await supabase.auth.signOut();
+    setAuthUser(null);
+    setSyncStatus('idle');
+  }, []);
+
+  const importBackupData = useCallback((payload: Partial<BulkyPayload>) => {
+    if (payload.settings) setSettings((prev) => ({ ...prev, ...payload.settings }));
+    if (Array.isArray(payload.workouts)) setWorkouts(payload.workouts);
+    if (Array.isArray(payload.routines)) setRoutines(payload.routines);
+    if (Array.isArray(payload.exercises)) setExercises(payload.exercises);
+    if (Array.isArray(payload.measurements)) setMeasurements(payload.measurements);
+    if (Array.isArray(payload.progressPhotos)) setProgressPhotos(payload.progressPhotos);
+    if (payload.pinnedNotes) setPinnedNotes(payload.pinnedNotes);
+  }, []);
+
   const resetAllData = useCallback(async () => {
     await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
     setWorkouts(DEFAULT_WORKOUTS);
     setRoutines(DEFAULT_ROUTINES);
     setExercises(DEFAULT_EXERCISES);
     setPinnedNotes({});
+    setMeasurements([]);
+    setProgressPhotos([]);
     setActiveWorkout(null);
     setSettings(DEFAULT_SETTINGS);
   }, []);
@@ -553,6 +703,12 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     routines,
     exercises,
     pinnedNotes,
+    measurements,
+    progressPhotos,
+    onboardingDone,
+    authUser,
+    syncStatus,
+    lastSyncedAt,
     activeWorkout,
     restRemaining,
     restTotal,
@@ -577,6 +733,14 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     deleteRoutine,
     addCustomExercise,
     setPinnedNote,
+    addMeasurement,
+    deleteMeasurement,
+    addProgressPhoto,
+    deleteProgressPhoto,
+    completeOnboarding,
+    syncNow,
+    signOut,
+    importBackupData,
     getExerciseById,
     getPreviousSetsForExercise,
     startRestTimer,

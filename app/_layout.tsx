@@ -7,10 +7,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { HevyProvider, useHevy } from '../src/context/HevyContext';
 import { ActiveWorkoutModal } from '../src/components/ActiveWorkoutModal';
 import { WorkoutSummaryModal } from '../src/components/WorkoutSummaryModal';
+import { OnboardingModal } from '../src/components/OnboardingModal';
 import { Workout } from '../src/types/hevy';
 
 function AppShell() {
-  const { theme, activeWorkout } = useHevy();
+  const { theme, ready, onboardingDone, completeOnboarding, activeWorkout } = useHevy();
   const insets = useSafeAreaInsets();
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
@@ -67,6 +68,11 @@ function AppShell() {
       <WorkoutSummaryModal
         workout={finishedWorkout}
         onClose={() => setFinishedWorkout(null)}
+      />
+
+      <OnboardingModal
+        visible={ready && !onboardingDone}
+        onDone={completeOnboarding}
       />
     </View>
   );

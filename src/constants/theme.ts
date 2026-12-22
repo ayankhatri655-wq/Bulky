@@ -29,7 +29,7 @@ export const ACCENT_THEMES: Record<
   { label: string; darkPrimary: string; lightPrimary: string; soft: string }
 > = {
   blue: {
-    label: 'Hevy Blue',
+    label: 'Bulky Blue',
     darkPrimary: '#1677FF',
     lightPrimary: '#0066FF',
     soft: 'rgba(22, 119, 255, 0.16)',

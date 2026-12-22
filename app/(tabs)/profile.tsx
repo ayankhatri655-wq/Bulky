@@ -18,6 +18,12 @@ import { useHevy } from '../../src/context/HevyContext';
 import { ACCENT_THEMES } from '../../src/constants/theme';
 import { MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { AccentTheme } from '../../src/types/hevy';
+import { AuthModal } from '../../src/components/AuthModal';
+import {
+  exportAllAsJson,
+  exportWorkoutsAsCsv,
+  pickAndParseImportJson,
+} from '../../src/services/exportImport';
 import {
   computeWorkoutCompletedSets,
   computeWorkoutVolumeKg,
@@ -36,12 +42,22 @@ export default function ProfileScreen() {
     settings,
     workouts,
     routines,
+    exercises,
+    measurements,
+    progressPhotos,
+    pinnedNotes,
+    authUser,
+    syncStatus,
     getExerciseById,
     updateSettings,
+    syncNow,
+    signOut,
+    importBackupData,
     resetAllData,
   } = useHevy();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(settings.name);
   const [usernameDraft, setUsernameDraft] = useState(settings.username);
@@ -533,6 +549,93 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>CLOUD SYNC & ACCOUNT</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {authUser ? (
+                  <>
+                    <View style={styles.settingRow}>
+                      <View>
+                        <Text style={[styles.settingLabel, { color: theme.text }]}>{authUser.email ?? 'Signed In'}</Text>
+                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                          Status: {syncStatus}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={syncNow}
+                        style={[styles.segBtn, { backgroundColor: theme.primary }]}
+                      >
+                        <Text style={{ color: '#FFF', fontWeight: '700' }}>Sync Now</Text>
+                      </Pressable>
+                    </View>
+                    <Pressable
+                      onPress={signOut}
+                      style={[styles.resetBtn, { backgroundColor: theme.surfaceElevated, marginTop: 0 }]}
+                    >
+                      <Text style={{ color: theme.danger, fontWeight: '700' }}>Sign Out</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    onPress={() => setAuthOpen(true)}
+                    style={[styles.resetBtn, { backgroundColor: theme.primarySoft, marginTop: 0 }]}
+                  >
+                    <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 15 }}>
+                      Sign In / Create Account (Cloud Sync)
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>BACKUP & EXPORT / IMPORT</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Pressable
+                  onPress={() =>
+                    exportAllAsJson({
+                      settings,
+                      exercises,
+                      routines,
+                      workouts,
+                      measurements,
+                      progressPhotos,
+                      pinnedNotes,
+                    }).catch(() => Alert.alert('Export Error', 'Could not export JSON backup.'))
+                  }
+                  style={styles.settingRow}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Export All Data (JSON)</Text>
+                  <Ionicons name="download-outline" size={20} color={theme.primary} />
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    exportWorkoutsAsCsv(workouts, exercises).catch(() =>
+                      Alert.alert('Export Error', 'Could not export CSV.')
+                    )
+                  }
+                  style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Export Workouts (CSV)</Text>
+                  <Ionicons name="document-text-outline" size={20} color={theme.primary} />
+                </Pressable>
+
+                <Pressable
+                  onPress={async () => {
+                    try {
+                      const data = await pickAndParseImportJson();
+                      if (!data) return;
+                      importBackupData(data);
+                      Alert.alert('Import Complete', 'Your Bulky backup has been restored.');
+                    } catch {
+                      Alert.alert('Import Failed', 'Selected file is not a valid Bulky JSON backup.');
+                    }
+                  }}
+                  style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Import Backup (JSON)</Text>
+                  <Ionicons name="cloud-upload-outline" size={20} color={theme.primary} />
+                </Pressable>
+              </View>
+
               <Pressable
                 onPress={handleReset}
                 style={[styles.resetBtn, { backgroundColor: theme.dangerSoft }]}
@@ -543,6 +646,8 @@ export default function ProfileScreen() {
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
+
+      <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
     </ScrollView>
   );
 }
