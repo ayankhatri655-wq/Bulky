@@ -12,12 +12,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../data/exercises';
-import { Workout } from '../types/hevy';
+import { BAND_MAP, computeBandResistanceRange, formatBandLabels } from '../constants/bands';
+import { Exercise, Workout } from '../types/hevy';
 import {
   computeWorkoutCompletedSets,
   computeWorkoutVolumeKg,
@@ -28,6 +29,8 @@ import {
   toKg,
 } from '../utils/format';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { BandPickerModal } from './BandPickerModal';
+import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 interface Props {
   visible: boolean;
@@ -40,6 +43,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
     theme,
     settings,
     activeWorkout,
+    pinnedNotes,
     restRemaining,
     isRestRunning,
     updateActiveWorkoutMeta,
@@ -63,6 +67,13 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+  const [bandTarget, setBandTarget] = useState<{
+    workoutExerciseId: string;
+    setId: string;
+    colors?: ('yellow' | 'red' | 'green' | 'blue' | 'black')[];
+    resistance?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!activeWorkout) return;
@@ -143,7 +154,8 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onMinimize}>
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+      <SafeAreaProvider>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -278,12 +290,17 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
             activeWorkout.exercises.map((wEx) => {
               const exInfo = getExerciseById(wEx.exerciseId);
               const prevSets = getPreviousSetsForExercise(wEx.exerciseId);
+              const isBand = exInfo?.equipment === 'resistance_band';
+              const pinnedNote = pinnedNotes[wEx.exerciseId];
               let normalCount = 0;
 
               return (
                 <View key={wEx.id} style={[styles.exCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.exHeader}>
-                    <View style={styles.exTitleRow}>
+                    <Pressable
+                      onPress={() => exInfo && setDetailExercise(exInfo)}
+                      style={styles.exTitleRow}
+                    >
                       <View style={[styles.exDot, { backgroundColor: theme.primary }]} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.exTitle, { color: theme.primary }]} numberOfLines={1}>
@@ -291,22 +308,29 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
                         </Text>
                         {exInfo && (
                           <Text style={[styles.exMetaSub, { color: theme.textMuted }]}>
-                            {MUSCLE_GROUP_LABELS[exInfo.primaryMuscle]} · {EQUIPMENT_LABELS[exInfo.equipment]}
+                            {MUSCLE_GROUP_LABELS[exInfo.primaryMuscle]} · {EQUIPMENT_LABELS[exInfo.equipment]} · Tap for How-to
                           </Text>
                         )}
                       </View>
-                    </View>
+                    </Pressable>
                     <Pressable onPress={() => removeExerciseFromActiveWorkout(wEx.id)} hitSlop={10}>
                       <Ionicons name="trash-outline" size={18} color={theme.textMuted} />
                     </Pressable>
                   </View>
 
+                  {pinnedNote ? (
+                    <View style={[styles.pinnedBanner, { backgroundColor: theme.primarySoft }]}>
+                      <Ionicons name="pin" size={13} color={theme.primary} />
+                      <Text style={[styles.pinnedBannerText, { color: theme.text }]}>{pinnedNote}</Text>
+                    </View>
+                  ) : null}
+
                   {/* Table Header */}
                   <View style={styles.tableHeader}>
                     <Text style={[styles.colSet, styles.colHeader, { color: theme.textMuted }]}>SET</Text>
                     <Text style={[styles.colPrev, styles.colHeader, { color: theme.textMuted }]}>PREVIOUS</Text>
-                    <Text style={[styles.colInput, styles.colHeader, { color: theme.textMuted }]}>
-                      {settings.weightUnit.toUpperCase()}
+                    <Text style={[isBand ? styles.colBand : styles.colInput, styles.colHeader, { color: theme.textMuted }]}>
+                      {isBand ? 'BAND' : settings.weightUnit.toUpperCase()}
                     </Text>
                     <Text style={[styles.colInput, styles.colHeader, { color: theme.textMuted }]}>REPS</Text>
                     <Text style={[styles.colCheck, styles.colHeader, { color: theme.textMuted }]}>✓</Text>
@@ -349,28 +373,75 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
                         </Pressable>
 
                         <Text style={[styles.colPrev, styles.prevText, { color: theme.textMuted }]} numberOfLines={1}>
-                          {prev && prev.weight !== null && prev.reps !== null
+                          {isBand
+                            ? prev?.bandColors?.length
+                              ? `${formatBandLabels(prev.bandColors, true)} × ${prev.reps ?? 0}`
+                              : '—'
+                            : prev && prev.weight !== null && prev.reps !== null
                             ? `${convertWeight(prev.weight, settings.weightUnit)} × ${prev.reps}`
                             : '—'}
                         </Text>
 
-                        <TextInput
-                          value={displayWeight}
-                          onChangeText={(txt) => {
-                            const num = parseFloat(txt);
-                            updateSetInActiveWorkout(wEx.id, set.id, {
-                              weight: Number.isFinite(num) ? toKg(num, settings.weightUnit) : null,
-                            });
-                          }}
-                          keyboardType="decimal-pad"
-                          placeholder="0"
-                          placeholderTextColor={theme.textMuted}
-                          style={[
-                            styles.colInput,
-                            styles.numInput,
-                            { backgroundColor: theme.surfaceElevated, color: theme.text },
-                          ]}
-                        />
+                        {isBand ? (
+                          <Pressable
+                            onPress={() =>
+                              setBandTarget({
+                                workoutExerciseId: wEx.id,
+                                setId: set.id,
+                                colors: set.bandColors,
+                                resistance: set.bandResistance,
+                              })
+                            }
+                            style={[
+                              styles.colBand,
+                              styles.bandPillBtn,
+                              { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
+                            ]}
+                          >
+                            {set.bandColors && set.bandColors.length > 0 ? (
+                              <View style={styles.bandPillInner}>
+                                <View style={styles.bandDots}>
+                                  {set.bandColors.map((c) => (
+                                    <View
+                                      key={c}
+                                      style={[
+                                        styles.bandDot,
+                                        {
+                                          backgroundColor: BAND_MAP[c]?.color ?? '#888',
+                                          borderColor: BAND_MAP[c]?.borderColor ?? 'transparent',
+                                          borderWidth: BAND_MAP[c]?.borderColor ? 1 : 0,
+                                        },
+                                      ]}
+                                    />
+                                  ))}
+                                </View>
+                                <Text style={[styles.bandPillText, { color: theme.text }]} numberOfLines={1}>
+                                  {formatBandLabels(set.bandColors, true)}
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text style={[styles.bandPillText, { color: theme.textMuted }]}>Band</Text>
+                            )}
+                          </Pressable>
+                        ) : (
+                          <TextInput
+                            value={displayWeight}
+                            onChangeText={(txt) => {
+                              const num = parseFloat(txt);
+                              updateSetInActiveWorkout(wEx.id, set.id, {
+                                weight: Number.isFinite(num) ? toKg(num, settings.weightUnit) : null,
+                              });
+                            }}
+                            keyboardType="decimal-pad"
+                            placeholder="0"
+                            placeholderTextColor={theme.textMuted}
+                            style={[
+                              styles.colInput,
+                              styles.numInput,
+                              { backgroundColor: theme.surfaceElevated, color: theme.text },
+                            ]}
+                          />
+                        )}
 
                         <TextInput
                           value={set.reps !== null && set.reps !== undefined ? String(set.reps) : ''}
@@ -445,7 +516,29 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
           onClose={() => setPickerVisible(false)}
           onSelect={(ex) => addExerciseToActiveWorkout(ex.id)}
         />
-      </SafeAreaView>
+
+        <BandPickerModal
+          visible={!!bandTarget}
+          initialColors={bandTarget?.colors}
+          initialResistance={bandTarget?.resistance}
+          onClose={() => setBandTarget(null)}
+          onSave={(colors, resistance) => {
+            if (!bandTarget) return;
+            const range = computeBandResistanceRange(colors);
+            updateSetInActiveWorkout(bandTarget.workoutExerciseId, bandTarget.setId, {
+              bandColors: colors,
+              bandResistance: resistance,
+              weight: range.avgKg > 0 ? range.avgKg : null,
+            });
+          }}
+        />
+
+        <ExerciseDetailModal
+          exercise={detailExercise}
+          onClose={() => setDetailExercise(null)}
+        />
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
@@ -557,7 +650,29 @@ const styles = StyleSheet.create({
   colSet: { width: 38 },
   colPrev: { flex: 1, textAlign: 'center' },
   colInput: { width: 68 },
+  colBand: { width: 96 },
   colCheck: { width: 40 },
+  pinnedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  pinnedBannerText: { fontSize: 12, fontWeight: '600', flex: 1 },
+  bandPillBtn: {
+    height: 42,
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bandPillInner: { alignItems: 'center', justifyContent: 'center', gap: 2 },
+  bandDots: { flexDirection: 'row', gap: 3 },
+  bandDot: { width: 8, height: 8, borderRadius: 4 },
+  bandPillText: { fontSize: 11, fontWeight: '700' },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -567,7 +682,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   setBadgeBtn: {
-    height: 38,
+    height: 42,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
@@ -575,18 +690,19 @@ const styles = StyleSheet.create({
   setBadgeText: { fontSize: 14, fontWeight: '800' },
   prevText: { fontSize: 12, fontWeight: '600' },
   numInput: {
-    height: 38,
+    height: 42,
     borderRadius: 9,
     textAlign: 'center',
     textAlignVertical: 'center',
     paddingVertical: 0,
     paddingHorizontal: 4,
     includeFontPadding: false,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 20,
     fontWeight: '700',
   },
   checkBtn: {
-    height: 38,
+    height: 42,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',

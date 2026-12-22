@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { Routine, RoutineExercise } from '../../src/types/hevy';
@@ -163,7 +163,8 @@ export default function WorkoutScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setBuilderOpen(false)}
       >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+        <SafeAreaProvider>
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
             <Pressable onPress={() => setBuilderOpen(false)}>
               <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
@@ -295,7 +296,8 @@ export default function WorkoutScreen() {
               ])
             }
           />
-        </SafeAreaView>
+          </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </ScrollView>
   );

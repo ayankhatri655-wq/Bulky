@@ -10,12 +10,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { Equipment, Exercise, MuscleGroup } from '../../src/types/hevy';
-import { computeExercisePR, formatWeight } from '../../src/utils/format';
+import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 
 const MUSCLE_OPTIONS: MuscleGroup[] = [
   'chest',
@@ -46,9 +46,10 @@ const EQUIPMENT_OPTIONS: Equipment[] = [
 ];
 
 export default function ExercisesScreen() {
-  const { theme, settings, exercises, workouts, addCustomExercise } = useHevy();
+  const { theme, exercises, addCustomExercise } = useHevy();
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'all'>('all');
+  const [equipmentFilter, setEquipmentFilter] = useState<Equipment | 'all'>('all');
   const [selectedEx, setSelectedEx] = useState<Exercise | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -60,10 +61,11 @@ export default function ExercisesScreen() {
     const q = query.trim().toLowerCase();
     return exercises.filter((ex) => {
       if (muscleFilter !== 'all' && ex.primaryMuscle !== muscleFilter) return false;
+      if (equipmentFilter !== 'all' && ex.equipment !== equipmentFilter) return false;
       if (q && !ex.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [exercises, query, muscleFilter]);
+  }, [exercises, query, muscleFilter, equipmentFilter]);
 
   const handleCreate = () => {
     if (!newName.trim()) {
@@ -81,8 +83,6 @@ export default function ExercisesScreen() {
     setNewName('');
     setCreateOpen(false);
   };
-
-  const selectedPR = selectedEx ? computeExercisePR(workouts, selectedEx.id) : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -147,6 +147,38 @@ export default function ExercisesScreen() {
             );
           })}
         </ScrollView>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.eqChipsRow}>
+          {(
+            [
+              { key: 'all', label: 'All Equipment' },
+              { key: 'resistance_band', label: 'Resistance Band' },
+              { key: 'barbell', label: 'Barbell' },
+              { key: 'dumbbell', label: 'Dumbbell' },
+              { key: 'machine', label: 'Machine' },
+              { key: 'none', label: 'Bodyweight' },
+            ] as const
+          ).map((eq) => {
+            const active = equipmentFilter === eq.key;
+            return (
+              <Pressable
+                key={eq.key}
+                onPress={() => setEquipmentFilter(eq.key)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? theme.primarySoft : theme.surface,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: active ? theme.primary : theme.textSecondary }]}>
+                  {eq.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       <FlatList
@@ -179,83 +211,7 @@ export default function ExercisesScreen() {
         )}
       />
 
-      {/* Exercise Detail Modal */}
-      <Modal
-        visible={!!selectedEx}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSelectedEx(null)}
-      >
-        {selectedEx && selectedPR && (
-          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <Pressable onPress={() => setSelectedEx(null)} hitSlop={10}>
-                <Ionicons name="close" size={24} color={theme.text} />
-              </Pressable>
-              <Text style={[styles.modalTitle, { color: theme.text }]} numberOfLines={1}>
-                {selectedEx.name}
-              </Text>
-              <View style={{ width: 24 }} />
-            </View>
-
-            <ScrollView contentContainerStyle={styles.modalScroll}>
-              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>MUSCLES & EQUIPMENT</Text>
-                <Text style={[styles.metaLine, { color: theme.text }]}>
-                  Primary: {MUSCLE_GROUP_LABELS[selectedEx.primaryMuscle]}
-                </Text>
-                {selectedEx.secondaryMuscles.length > 0 && (
-                  <Text style={[styles.metaLine, { color: theme.textSecondary }]}>
-                    Secondary: {selectedEx.secondaryMuscles.map((m) => MUSCLE_GROUP_LABELS[m]).join(', ')}
-                  </Text>
-                )}
-                <Text style={[styles.metaLine, { color: theme.textSecondary }]}>
-                  Equipment: {EQUIPMENT_LABELS[selectedEx.equipment]}
-                </Text>
-              </View>
-
-              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>PERSONAL RECORDS</Text>
-                <View style={styles.prGrid}>
-                  <View style={[styles.prBox, { backgroundColor: theme.surfaceElevated }]}>
-                    <Text style={[styles.prLabel, { color: theme.textMuted }]}>Heaviest Weight</Text>
-                    <Text style={[styles.prVal, { color: theme.primary }]}>
-                      {selectedPR.bestWeightKg > 0 ? formatWeight(selectedPR.bestWeightKg, settings.weightUnit) : '—'}
-                    </Text>
-                  </View>
-                  <View style={[styles.prBox, { backgroundColor: theme.surfaceElevated }]}>
-                    <Text style={[styles.prLabel, { color: theme.textMuted }]}>Best 1RM (Est.)</Text>
-                    <Text style={[styles.prVal, { color: theme.warning }]}>
-                      {selectedPR.best1RMKg > 0 ? formatWeight(selectedPR.best1RMKg, settings.weightUnit) : '—'}
-                    </Text>
-                  </View>
-                  <View style={[styles.prBox, { backgroundColor: theme.surfaceElevated }]}>
-                    <Text style={[styles.prLabel, { color: theme.textMuted }]}>Best Set Volume</Text>
-                    <Text style={[styles.prVal, { color: theme.success }]}>
-                      {selectedPR.bestSetVolumeKg > 0 ? formatWeight(selectedPR.bestSetVolumeKg, settings.weightUnit) : '—'}
-                    </Text>
-                  </View>
-                  <View style={[styles.prBox, { backgroundColor: theme.surfaceElevated }]}>
-                    <Text style={[styles.prLabel, { color: theme.textMuted }]}>Most Reps</Text>
-                    <Text style={[styles.prVal, { color: theme.text }]}>
-                      {selectedPR.bestReps > 0 ? `${selectedPR.bestReps} reps` : '—'}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>INSTRUCTIONS</Text>
-                {selectedEx.instructions.map((step, i) => (
-                  <Text key={i} style={[styles.instructionLine, { color: theme.textSecondary }]}>
-                    {i + 1}. {step}
-                  </Text>
-                ))}
-              </View>
-            </ScrollView>
-          </SafeAreaView>
-        )}
-      </Modal>
+      <ExerciseDetailModal exercise={selectedEx} onClose={() => setSelectedEx(null)} />
 
       {/* Create Custom Exercise Modal */}
       <Modal
@@ -264,7 +220,8 @@ export default function ExercisesScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setCreateOpen(false)}
       >
-        <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+        <SafeAreaProvider>
+          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
           <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
             <Pressable onPress={() => setCreateOpen(false)}>
               <Text style={{ color: theme.textSecondary, fontSize: 15, fontWeight: '600' }}>Cancel</Text>
@@ -335,7 +292,8 @@ export default function ExercisesScreen() {
               })}
             </View>
           </ScrollView>
-        </SafeAreaView>
+          </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </View>
   );
@@ -367,7 +325,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipsRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  chipsRow: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, gap: 8 },
+  eqChipsRow: { paddingHorizontal: 14, paddingBottom: 10, gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
   chipText: { fontSize: 13, fontWeight: '600' },
   list: { paddingBottom: 100 },

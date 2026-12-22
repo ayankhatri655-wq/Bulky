@@ -1,4 +1,5 @@
 import { Equipment, Exercise, MuscleGroup, Routine, Workout } from '../types/hevy';
+import { BAND_EXERCISES, BAND_ROUTINES } from './bandExercises';
 
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   chest: 'Chest',
@@ -512,9 +513,11 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     exerciseType: 'distance_duration',
     instructions: ['Maintain an upright posture and steady breathing cadence.'],
   },
+  ...BAND_EXERCISES,
 ];
 
 export const DEFAULT_ROUTINES: Routine[] = [
+  ...BAND_ROUTINES,
   {
     id: 'routine-push',
     title: 'Push Day (Chest, Shoulders, Triceps)',

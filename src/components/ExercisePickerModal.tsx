@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../data/exercises';
@@ -38,6 +38,7 @@ const MUSCLE_FILTERS: Array<{ key: MuscleGroup | 'all'; label: string }> = [
 
 const EQUIPMENT_FILTERS: Array<{ key: Equipment | 'all'; label: string }> = [
   { key: 'all', label: 'All Equipment' },
+  { key: 'resistance_band', label: 'Resistance Band' },
   { key: 'barbell', label: 'Barbell' },
   { key: 'dumbbell', label: 'Dumbbell' },
   { key: 'machine', label: 'Machine' },
@@ -63,7 +64,8 @@ export function ExercisePickerModal({ visible, onClose, onSelect }: Props) {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+      <SafeAreaProvider>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
         <View style={[styles.header, { borderBottomColor: theme.border }]}>
           <Text style={[styles.title, { color: theme.text }]}>Add Exercise</Text>
           <Pressable onPress={onClose} hitSlop={12}>
@@ -165,7 +167,8 @@ export function ExercisePickerModal({ visible, onClose, onSelect }: Props) {
             </View>
           }
         />
-      </SafeAreaView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }

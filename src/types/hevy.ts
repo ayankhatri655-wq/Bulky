@@ -40,6 +40,8 @@ export type ExerciseType =
 
 export type SetType = 'normal' | 'warmup' | 'failure' | 'dropset';
 
+export type BandColor = 'yellow' | 'red' | 'green' | 'blue' | 'black';
+
 export type WeightUnit = 'kg' | 'lbs';
 
 export type ThemeMode = 'dark' | 'light';
@@ -60,8 +62,10 @@ export interface Exercise {
 export interface WorkoutSet {
   id: string;
   type: SetType;
-  weight: number | null; // stored in kg internally
+  weight: number | null; // stored in kg internally (or estimated kg for bands)
   reps: number | null;
+  bandColors?: BandColor[];
+  bandResistance?: string; // e.g. "25-65 lbs" or custom resistance label
   durationSeconds?: number | null;
   distanceMeters?: number | null;
   rpe?: number | null;
@@ -109,6 +113,7 @@ export interface RoutineExercise {
     type: SetType;
     targetWeight: number | null;
     targetReps: number | null;
+    bandColors?: BandColor[];
   }>;
 }
 

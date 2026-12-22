@@ -10,9 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
+import { formatBandLabels } from '../../src/constants/bands';
 import { Workout } from '../../src/types/hevy';
 import {
   computeWorkoutCompletedSets,
@@ -219,7 +220,8 @@ export default function HomeScreen() {
         onRequestClose={() => setSelectedWorkout(null)}
       >
         {selectedWorkout && (
-          <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+          <SafeAreaProvider>
+            <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <Pressable onPress={() => setSelectedWorkout(null)} hitSlop={10}>
                 <Ionicons name="close" size={24} color={theme.text} />
@@ -271,7 +273,9 @@ export default function HomeScreen() {
                         <View key={s.id} style={styles.detailSetRow}>
                           <Text style={[styles.detailSetBadge, { color: theme.textMuted }]}>{badge}</Text>
                           <Text style={[styles.detailSetVal, { color: theme.text }]}>
-                            {s.weight !== null ? `${convertWeight(s.weight, settings.weightUnit)} ${settings.weightUnit}` : 'BW'} × {s.reps ?? 0} reps
+                            {s.bandColors && s.bandColors.length > 0
+                              ? `${formatBandLabels(s.bandColors)} × ${s.reps ?? 0} reps`
+                              : `${s.weight !== null ? `${convertWeight(s.weight, settings.weightUnit)} ${settings.weightUnit}` : 'BW'} × ${s.reps ?? 0} reps`}
                           </Text>
                           {s.isPR && (
                             <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
@@ -303,7 +307,8 @@ export default function HomeScreen() {
                 );
               })}
             </ScrollView>
-          </SafeAreaView>
+            </SafeAreaView>
+          </SafeAreaProvider>
         )}
       </Modal>
       {/* Fullscreen Photo Preview */}
