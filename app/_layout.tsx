@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { HevyProvider, useHevy } from '../src/context/HevyContext';
@@ -10,11 +11,19 @@ import { WorkoutSummaryModal } from '../src/components/WorkoutSummaryModal';
 import { OnboardingModal } from '../src/components/OnboardingModal';
 import { Workout } from '../src/types/hevy';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 function AppShell() {
   const { theme, ready, onboardingDone, completeOnboarding, activeWorkout } = useHevy();
   const insets = useSafeAreaInsets();
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
   const [finishedWorkout, setFinishedWorkout] = useState<Workout | null>(null);
+
+  useEffect(() => {
+    if (ready) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready]);
 
   React.useEffect(() => {
     if (activeWorkout) {

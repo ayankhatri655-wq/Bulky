@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   theme: 'dark',
   accentTheme: 'blue',
   weeklyGoalWorkouts: 4,
+  cloudSyncEnabled: false,
 };
 
 interface HevyContextValue {
@@ -211,7 +212,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
 
   // Supabase Auth listener & initial cloud hydration with offline fallback
   useEffect(() => {
-    if (!supabase || !ready) return;
+    if (!supabase || !ready || !settings.cloudSyncEnabled) return;
     let mounted = true;
 
     supabase.auth.getSession().then(async ({ data }) => {
@@ -254,7 +255,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, [ready]);
+  }, [ready, settings.cloudSyncEnabled]);
 
   // Rest timer countdown
   useEffect(() => {

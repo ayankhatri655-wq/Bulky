@@ -67,6 +67,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
   const [bandTarget, setBandTarget] = useState<{
     workoutExerciseId: string;
@@ -105,17 +106,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
   };
 
   const handleDiscard = () => {
-    Alert.alert('Discard Workout?', 'All logged sets in this session will be lost.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: () => {
-          discardActiveWorkout();
-          onMinimize();
-        },
-      },
-    ]);
+    setDiscardConfirmOpen(true);
   };
 
   const handlePickPhoto = async (source: 'camera' | 'library') => {
@@ -537,6 +528,41 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
           exercise={detailExercise}
           onClose={() => setDetailExercise(null)}
         />
+
+        {/* Custom Dark Discard Workout Modal */}
+        <Modal
+          visible={discardConfirmOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setDiscardConfirmOpen(false)}
+        >
+          <View style={styles.discardBackdrop}>
+            <View style={styles.discardCard}>
+              <Text style={styles.discardModalTitle}>Discard Workout?</Text>
+              <Text style={styles.discardModalMsg}>
+                All logged sets, notes, and photos in this active session will be permanently lost.
+              </Text>
+              <View style={styles.discardActions}>
+                <Pressable
+                  onPress={() => setDiscardConfirmOpen(false)}
+                  style={styles.discardCancelBtn}
+                >
+                  <Text style={styles.discardCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setDiscardConfirmOpen(false);
+                    discardActiveWorkout();
+                    onMinimize();
+                  }}
+                  style={styles.discardConfirmBtn}
+                >
+                  <Text style={styles.discardConfirmText}>Discard</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -732,4 +758,64 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   discardText: { fontSize: 15, fontWeight: '700' },
+  discardBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  discardCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#14171D',
+    borderColor: '#252A34',
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 20,
+    gap: 10,
+  },
+  discardModalTitle: {
+    color: '#F5F7FA',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  discardModalMsg: {
+    color: '#9BA3B0',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  discardActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  discardCancelBtn: {
+    flex: 1,
+    backgroundColor: '#1C2028',
+    borderColor: '#252A34',
+    borderWidth: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  discardCancelText: {
+    color: '#F5F7FA',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  discardConfirmBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderWidth: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  discardConfirmText: {
+    color: '#EF4444',
+    fontSize: 14,
+    fontWeight: '800',
+  },
 });

@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -551,38 +552,59 @@ export default function ProfileScreen() {
 
               <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>CLOUD SYNC & ACCOUNT</Text>
               <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                {authUser ? (
-                  <>
-                    <View style={styles.settingRow}>
-                      <View>
-                        <Text style={[styles.settingLabel, { color: theme.text }]}>{authUser.email ?? 'Signed In'}</Text>
-                        <Text style={{ color: theme.textMuted, fontSize: 12 }}>
-                          Status: {syncStatus}
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={syncNow}
-                        style={[styles.segBtn, { backgroundColor: theme.primary }]}
-                      >
-                        <Text style={{ color: '#FFF', fontWeight: '700' }}>Sync Now</Text>
-                      </Pressable>
-                    </View>
-                    <Pressable
-                      onPress={signOut}
-                      style={[styles.resetBtn, { backgroundColor: theme.surfaceElevated, marginTop: 0 }]}
-                    >
-                      <Text style={{ color: theme.danger, fontWeight: '700' }}>Sign Out</Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <Pressable
-                    onPress={() => setAuthOpen(true)}
-                    style={[styles.resetBtn, { backgroundColor: theme.primarySoft, marginTop: 0 }]}
-                  >
-                    <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 15 }}>
-                      Sign In / Create Account (Cloud Sync)
+                <View style={styles.settingRow}>
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={[styles.settingLabel, { color: theme.text }]}>Enable Cloud Sync</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
+                      {settings.cloudSyncEnabled
+                        ? 'Cloud backup & account sync enabled'
+                        : 'Local-only offline mode (AsyncStorage)'}
                     </Text>
-                  </Pressable>
+                  </View>
+                  <Switch
+                    value={!!settings.cloudSyncEnabled}
+                    onValueChange={(val) => updateSettings({ cloudSyncEnabled: val })}
+                    trackColor={{ false: theme.surfaceHighlight, true: theme.primarySoft }}
+                    thumbColor={settings.cloudSyncEnabled ? theme.primary : theme.textMuted}
+                  />
+                </View>
+
+                {settings.cloudSyncEnabled && (
+                  <View style={{ borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 10 }}>
+                    {authUser ? (
+                      <>
+                        <View style={styles.settingRow}>
+                          <View>
+                            <Text style={[styles.settingLabel, { color: theme.text }]}>{authUser.email ?? 'Signed In'}</Text>
+                            <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                              Status: {syncStatus}
+                            </Text>
+                          </View>
+                          <Pressable
+                            onPress={syncNow}
+                            style={[styles.segBtn, { backgroundColor: theme.primary }]}
+                          >
+                            <Text style={{ color: '#FFF', fontWeight: '700' }}>Sync Now</Text>
+                          </Pressable>
+                        </View>
+                        <Pressable
+                          onPress={signOut}
+                          style={[styles.resetBtn, { backgroundColor: theme.surfaceElevated, marginTop: 0 }]}
+                        >
+                          <Text style={{ color: theme.danger, fontWeight: '700' }}>Sign Out</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <Pressable
+                        onPress={() => setAuthOpen(true)}
+                        style={[styles.resetBtn, { backgroundColor: theme.primarySoft, marginTop: 0 }]}
+                      >
+                        <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 15 }}>
+                          Sign In / Create Account (Cloud Sync)
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
                 )}
               </View>
 

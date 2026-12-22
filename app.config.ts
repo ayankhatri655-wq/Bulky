@@ -7,20 +7,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: isBeta ? 'Bulky Beta' : 'Bulky',
     slug: 'bulky',
-    version: '1.1.0',
+    version: '1.2.0',
     orientation: 'portrait',
     scheme: 'bulky',
-    userInterfaceStyle: 'automatic',
+    userInterfaceStyle: 'dark',
+    backgroundColor: '#0A0A0C',
     icon: './assets/icon.png',
     android: {
       package: isBeta ? 'com.ayankhatri.bulky.beta' : 'com.ayankhatri.bulky',
+      backgroundColor: '#0A0A0C',
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#0A0A0D',
+        backgroundColor: '#0A0A0C',
       },
       permissions: [
         'android.permission.INTERNET',
         'android.permission.CAMERA',
+        'android.permission.READ_MEDIA_IMAGES',
         'android.permission.VIBRATE',
       ],
       blockedPermissions: [
@@ -34,6 +37,18 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       'expo-router',
+      [
+        'expo-splash-screen',
+        {
+          backgroundColor: '#0A0A0C',
+          image: './assets/icon.png',
+          imageWidth: 180,
+          dark: {
+            backgroundColor: '#0A0A0C',
+            image: './assets/icon.png',
+          },
+        },
+      ],
       [
         'expo-image-picker',
         {

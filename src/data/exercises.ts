@@ -752,4 +752,55 @@ export const DEFAULT_WORKOUTS: Workout[] = [
       },
     ],
   },
+  {
+    id: 'w-sample-4',
+    title: 'Strength Upper (Bench & OHP)',
+    startedAt: new Date(now - day * 12 - 3600000).toISOString(),
+    endedAt: new Date(now - day * 12).toISOString(),
+    durationSeconds: 3500,
+    exercises: [
+      {
+        id: 'we-8',
+        exerciseId: 'bench-press-barbell',
+        sets: [
+          { id: 'ws-20', type: 'normal', weight: 67.5, reps: 8, completed: true },
+          { id: 'ws-21', type: 'normal', weight: 70, reps: 7, completed: true },
+        ],
+      },
+      {
+        id: 'we-9',
+        exerciseId: 'overhead-press-barbell',
+        sets: [
+          { id: 'ws-22', type: 'normal', weight: 45, reps: 8, completed: true, isPR: true },
+          { id: 'ws-23', type: 'normal', weight: 45, reps: 7, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-sample-5',
+    title: 'Heavy Pull & Squat',
+    startedAt: new Date(now - day * 21 - 4000000).toISOString(),
+    endedAt: new Date(now - day * 21).toISOString(),
+    durationSeconds: 4000,
+    exercises: [
+      {
+        id: 'we-10',
+        exerciseId: 'deadlift-barbell',
+        sets: [
+          { id: 'ws-24', type: 'warmup', weight: 60, reps: 6, completed: true },
+          { id: 'ws-25', type: 'normal', weight: 110, reps: 5, completed: true, isPR: true },
+          { id: 'ws-26', type: 'normal', weight: 110, reps: 5, completed: true },
+        ],
+      },
+      {
+        id: 'we-11',
+        exerciseId: 'squat-barbell',
+        sets: [
+          { id: 'ws-27', type: 'normal', weight: 85, reps: 6, completed: true },
+          { id: 'ws-28', type: 'normal', weight: 85, reps: 6, completed: true },
+        ],
+      },
+    ],
+  },
 ];

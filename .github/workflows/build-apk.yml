@@ -57,7 +57,7 @@ jobs:
       - name: Rename APK for Release
         run: |
           if [ "${{ github.ref_name }}" = "beta" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk Bulky-Beta-v1.1.apk
+            cp android/app/build/outputs/apk/release/app-release.apk Bulky-Beta-v1.2.apk
           else
             cp android/app/build/outputs/apk/release/app-release.apk Bulky.apk
           fi
@@ -66,7 +66,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.ref_name == 'beta' && 'Bulky-Beta-apk' || 'Bulky-android-apk' }}
-          path: ${{ github.ref_name == 'beta' && 'Bulky-Beta-v1.1.apk' || 'Bulky.apk' }}
+          path: ${{ github.ref_name == 'beta' && 'Bulky-Beta-v1.2.apk' || 'Bulky.apk' }}
           if-no-files-found: error
 
       - name: Publish Beta APK to GitHub Release (beta)
@@ -74,10 +74,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: beta
-          name: Bulky Beta v1.1
+          name: Bulky Beta v1.2
           prerelease: true
           make_latest: false
-          files: Bulky-Beta-v1.1.apk
+          files: Bulky-Beta-v1.2.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

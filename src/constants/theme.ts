@@ -67,13 +67,13 @@ export const ACCENT_THEMES: Record<
 };
 
 const DARK_BASE = {
-  background: '#000000',
-  surface: '#121215',
-  surfaceElevated: '#1C1C21',
-  surfaceHighlight: '#2A2A30',
-  border: '#26262C',
-  text: '#FFFFFF',
-  textSecondary: '#AEAEB2',
+  background: '#0A0A0C',
+  surface: '#14171D',
+  surfaceElevated: '#1C2028',
+  surfaceHighlight: '#252A34',
+  border: '#252A34',
+  text: '#F5F7FA',
+  textSecondary: '#9BA3B0',
   textMuted: '#6E6E73',
   success: '#30D158',
   successSoft: 'rgba(48, 209, 88, 0.16)',

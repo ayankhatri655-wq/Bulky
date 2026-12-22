@@ -20,17 +20,23 @@ import {
   estimate1RM,
   formatWeight,
 } from '../utils/format';
+import { MuscleIllustration } from './MuscleIllustration';
 
 interface Props {
   exercise: Exercise | null;
   onClose: () => void;
 }
 
-type DetailTab = 'summary' | 'history' | 'howto';
+type DetailTab = 'summary' | 'history' | 'howto' | 'leaderboard';
+type MetricKey = 'weight' | '1rm' | 'volume';
+type PeriodKey = '3m' | '6m' | 'all';
 
 export function ExerciseDetailModal({ exercise, onClose }: Props) {
   const { theme, settings, workouts, pinnedNotes, setPinnedNote } = useHevy();
   const [tab, setTab] = useState<DetailTab>('summary');
+  const [metric, setMetric] = useState<MetricKey>('weight');
+  const [period, setPeriod] = useState<PeriodKey>('3m');
+  const [tipOpen, setTipOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
 
@@ -50,6 +56,44 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
       .filter((x): x is NonNullable<typeof x> => x !== null);
   }, [exercise, workouts]);
 
+  const chartPoints = useMemo(() => {
+    const now = Date.now();
+    const cutoff =
+      period === '3m'
+        ? now - 90 * 86400000
+        : period === '6m'
+        ? now - 180 * 86400000
+        : 0;
+
+    return historyEntries
+      .filter((e) => new Date(e.workout.startedAt).getTime() >= cutoff)
+      .slice(0, 8)
+      .reverse()
+      .map((e) => {
+        let best = 0;
+        for (const s of e.sets) {
+          if (!s.completed) continue;
+          const w = s.weight ?? 0;
+          const r = s.reps ?? 0;
+          const val =
+            metric === 'weight'
+              ? w
+              : metric === '1rm'
+              ? estimate1RM(w, r)
+              : w * r;
+          if (val > best) best = val;
+        }
+        return {
+          id: e.workout.id,
+          date: new Date(e.workout.startedAt).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+          }),
+          val: convertWeight(best, settings.weightUnit),
+        };
+      });
+  }, [historyEntries, period, metric, settings.weightUnit]);
+
   const bestSessionVolumeKg = useMemo(() => {
     let best = 0;
     for (const entry of historyEntries) {
@@ -66,6 +110,7 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
 
   const currentPinnedNote = pinnedNotes[exercise.id] ?? '';
   const isBand = exercise.equipment === 'resistance_band';
+  const equipLabelLower = EQUIPMENT_LABELS[exercise.equipment].toLowerCase();
 
   const strengthLevel =
     pr.best1RMKg >= 120
@@ -75,6 +120,8 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
       : pr.best1RMKg >= 60
       ? { label: 'Intermediate', pct: 50 }
       : { label: 'Beginner', pct: Math.max(12, Math.min(35, Math.round((pr.best1RMKg / 60) * 35))) };
+
+  const maxChartVal = Math.max(1, ...chartPoints.map((p) => p.val));
 
   return (
     <Modal visible={!!exercise} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -94,13 +141,14 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
             <View style={{ width: 32 }} />
           </View>
 
-          {/* 3-Tab Switcher (Summary / History / How to) */}
+          {/* 4-Tab Switcher (Summary / History / How to / Leaderboard) */}
           <View style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
             {(
               [
                 { key: 'summary', label: 'Summary' },
                 { key: 'history', label: 'History' },
                 { key: 'howto', label: 'How to' },
+                { key: 'leaderboard', label: 'Leaderboard' },
               ] as const
             ).map((t) => {
               const active = tab === t.key;
@@ -118,6 +166,7 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
                       styles.tabText,
                       { color: active ? theme.primary : theme.textSecondary },
                     ]}
+                    numberOfLines={1}
                   >
                     {t.label}
                   </Text>
@@ -127,34 +176,120 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
-            {/* Hero Visual Card (shown in Summary & How to) */}
-            {tab !== 'history' && (
+            {/* Muscle Anatomy Illustration (Summary & How to) */}
+            {(tab === 'summary' || tab === 'howto') && (
               <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={[styles.heroBadge, { backgroundColor: theme.primarySoft }]}>
-                  <Ionicons
-                    name={isBand ? 'fitness' : 'barbell'}
-                    size={42}
-                    color={theme.primary}
-                  />
-                </View>
+                <MuscleIllustration
+                  primaryMuscle={exercise.primaryMuscle}
+                  secondaryMuscles={exercise.secondaryMuscles}
+                />
                 <Text style={[styles.heroTitle, { color: theme.text }]}>{exercise.name}</Text>
                 <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
-                  Primary: {MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}
+                  Primary: <Text style={{ color: '#EF4444', fontWeight: '700' }}>{MUSCLE_GROUP_LABELS[exercise.primaryMuscle]}</Text>
                   {exercise.secondaryMuscles.length > 0
                     ? `  ·  Secondary: ${exercise.secondaryMuscles.map((m) => MUSCLE_GROUP_LABELS[m]).join(', ')}`
                     : ''}
                 </Text>
-                <View style={[styles.equipPill, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-                  <Text style={[styles.equipText, { color: theme.textSecondary }]}>
-                    {EQUIPMENT_LABELS[exercise.equipment]}
-                  </Text>
-                </View>
+
+                {tab === 'summary' && (
+                  <Pressable
+                    onPress={() => setTipOpen(true)}
+                    style={[styles.tipBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+                  >
+                    <Ionicons name="bulb-outline" size={16} color={theme.primary} />
+                    <Text style={[styles.tipBtnText, { color: theme.text }]}>
+                      How to log {equipLabelLower} exercises
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             )}
 
             {/* SUMMARY TAB */}
             {tab === 'summary' && (
               <>
+                {/* Time Period & Chart */}
+                <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <View style={styles.periodRow}>
+                    {(
+                      [
+                        { key: '3m', label: 'Last 3 months' },
+                        { key: '6m', label: 'Last 6 months' },
+                        { key: 'all', label: 'All time' },
+                      ] as const
+                    ).map((p) => {
+                      const active = period === p.key;
+                      return (
+                        <Pressable
+                          key={p.key}
+                          onPress={() => setPeriod(p.key)}
+                          style={[
+                            styles.periodChip,
+                            { backgroundColor: active ? theme.primarySoft : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? theme.primary : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                            {p.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {chartPoints.length === 0 ? (
+                    <View style={styles.chartEmpty}>
+                      <Ionicons name="bar-chart-outline" size={30} color={theme.textMuted} />
+                      <Text style={{ color: theme.textMuted, fontSize: 13 }}>No data in time period</Text>
+                    </View>
+                  ) : (
+                    <View style={styles.chartRow}>
+                      {chartPoints.map((pt) => {
+                        const pct = Math.max(15, Math.round((pt.val / maxChartVal) * 100));
+                        return (
+                          <View key={pt.id} style={styles.barCol}>
+                            <Text style={[styles.barVal, { color: theme.textMuted }]}>{pt.val}</Text>
+                            <View style={styles.barTrack}>
+                              <View style={[styles.barFill, { height: `${pct}%`, backgroundColor: theme.primary }]} />
+                            </View>
+                            <Text style={[styles.barDate, { color: theme.textSecondary }]}>{pt.date}</Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+
+                  {/* Metric Toggles */}
+                  <View style={styles.metricToggles}>
+                    {(
+                      [
+                        { key: 'weight', label: 'Heaviest Weight' },
+                        { key: '1rm', label: 'One Rep Max' },
+                        { key: 'volume', label: 'Best Set Volume' },
+                      ] as const
+                    ).map((m) => {
+                      const active = metric === m.key;
+                      return (
+                        <Pressable
+                          key={m.key}
+                          onPress={() => setMetric(m.key)}
+                          style={[
+                            styles.metricPill,
+                            {
+                              backgroundColor: active ? theme.primary : theme.surfaceElevated,
+                              borderColor: active ? theme.primary : theme.border,
+                            },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                            {m.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Personal Records */}
                 <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.cardHeaderRow}>
                     <Ionicons name="trophy" size={16} color={theme.warning} />
@@ -187,6 +322,7 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
                   </View>
                 </View>
 
+                {/* Strength Level */}
                 <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <Text style={[styles.cardTitle, { color: theme.text }]}>Strength Level</Text>
                   <View style={styles.strengthTop}>
@@ -198,7 +334,9 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={[styles.strengthSub, { color: theme.textMuted }]}>Level</Text>
-                      <Text style={[styles.strengthVal, { color: theme.primary }]}>{strengthLevel.label}</Text>
+                      <Text style={[styles.strengthVal, { color: theme.primary }]}>
+                        {strengthLevel.label} ({strengthLevel.pct}%)
+                      </Text>
                     </View>
                   </View>
                   <View style={[styles.progressTrack, { backgroundColor: theme.surfaceHighlight }]}>
@@ -295,7 +433,9 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
                               {s.isPR && (
                                 <View style={styles.prBadgeRow}>
                                   <Ionicons name="trophy" size={12} color={theme.warning} />
-                                  <Text style={[styles.prBadgeLabel, { color: theme.warning }]}>PR</Text>
+                                  <Text style={[styles.prBadgeLabel, { color: theme.warning }]}>
+                                    Weight · 1RM · Volume PR
+                                  </Text>
                                 </View>
                               )}
                             </View>
@@ -380,7 +520,41 @@ export function ExerciseDetailModal({ exercise, onClose }: Props) {
                 </View>
               </>
             )}
+
+            {/* LEADERBOARD TAB */}
+            {tab === 'leaderboard' && (
+              <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={[styles.leaderIcon, { backgroundColor: theme.primarySoft }]}>
+                  <Ionicons name="podium-outline" size={34} color={theme.primary} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>Leaderboard Coming Soon</Text>
+                <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                  Compare your {exercise.name} PRs and estimated 1RM with friends in a future Bulky update.
+                </Text>
+              </View>
+            )}
           </ScrollView>
+
+          {/* How-to-log Tip Modal */}
+          <Modal visible={tipOpen} transparent animationType="fade" onRequestClose={() => setTipOpen(false)}>
+            <View style={styles.tipBackdrop}>
+              <View style={[styles.tipModalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.tipModalTitle, { color: theme.text }]}>
+                  Logging {EQUIPMENT_LABELS[exercise.equipment]} Exercises
+                </Text>
+                <Text style={[styles.tipModalBody, { color: theme.textSecondary }]}>
+                  {isBand
+                    ? 'Tap the BAND pill beside each set to choose a single color or stack multiple bands (e.g. Black + Red), then log your completed reps.'
+                    : exercise.equipment === 'barbell'
+                    ? 'Log the total weight on the bar (barbell + plates on both sides). For standard Olympic bars, include the 20 kg / 45 lbs bar weight.'
+                    : 'Log the weight used per set and completed repetitions. Tap the set badge to mark Warmup (W), Failure (F), or Drop (D) sets.'}
+                </Text>
+                <Pressable onPress={() => setTipOpen(false)} style={[styles.tipCloseBtn, { backgroundColor: theme.primary }]}>
+                  <Text style={{ color: '#FFF', fontWeight: '700' }}>Got it</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -399,42 +573,41 @@ const styles = StyleSheet.create({
   },
   backBtn: { width: 32 },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tabItem: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  tabText: { fontSize: 14, fontWeight: '700' },
+  tabBar: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  tabText: { fontSize: 13, fontWeight: '700' },
   scrollContent: { padding: 14, gap: 14, paddingBottom: 40 },
   heroCard: {
     borderRadius: 16,
-    padding: 18,
+    padding: 16,
     alignItems: 'center',
     borderWidth: 1,
     gap: 8,
   },
-  heroBadge: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
   heroTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   heroSub: { fontSize: 13, textAlign: 'center' },
-  equipPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+  tipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
     borderWidth: 1,
-    marginTop: 2,
+    marginTop: 4,
   },
-  equipText: { fontSize: 12, fontWeight: '700' },
+  tipBtnText: { fontSize: 13, fontWeight: '600' },
+  periodRow: { flexDirection: 'row', gap: 8 },
+  periodChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  chartEmpty: { height: 110, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  chartRow: { flexDirection: 'row', alignItems: 'flex-end', height: 115, paddingTop: 10 },
+  barCol: { flex: 1, alignItems: 'center', height: '100%' },
+  barVal: { fontSize: 10, fontWeight: '600', height: 14 },
+  barTrack: { flex: 1, width: 16, justifyContent: 'flex-end', marginVertical: 4 },
+  barFill: { width: '100%', borderRadius: 6 },
+  barDate: { fontSize: 10, fontWeight: '600' },
+  metricToggles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  metricPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1 },
   card: { borderRadius: 14, padding: 16, borderWidth: 1, gap: 10 },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 16, fontWeight: '800' },
@@ -453,9 +626,10 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 4 },
   tierLabels: { flexDirection: 'row', justifyContent: 'space-between' },
   tierText: { fontSize: 11, fontWeight: '600' },
-  emptyCard: { borderRadius: 16, padding: 32, alignItems: 'center', borderWidth: 1, gap: 8 },
+  emptyCard: { borderRadius: 16, padding: 32, alignItems: 'center', borderWidth: 1, gap: 10 },
+  leaderIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontSize: 17, fontWeight: '700' },
-  emptySub: { fontSize: 14, textAlign: 'center' },
+  emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   histWorkoutTitle: { fontSize: 16, fontWeight: '800' },
   histDate: { fontSize: 12, marginTop: -4 },
   histHeaderRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
@@ -486,4 +660,14 @@ const styles = StyleSheet.create({
   pinnedNoteText: { fontSize: 14, lineHeight: 20 },
   emptyNoteBox: { alignItems: 'center', paddingVertical: 14, gap: 8 },
   emptyNoteText: { fontSize: 13, textAlign: 'center' },
+  tipBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  tipModalCard: { borderRadius: 16, padding: 20, borderWidth: 1, gap: 12 },
+  tipModalTitle: { fontSize: 17, fontWeight: '800' },
+  tipModalBody: { fontSize: 14, lineHeight: 21 },
+  tipCloseBtn: { paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 4 },
 });

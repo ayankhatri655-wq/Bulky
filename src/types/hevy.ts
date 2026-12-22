@@ -136,6 +136,7 @@ export interface UserSettings {
   theme: ThemeMode;
   accentTheme: AccentTheme;
   weeklyGoalWorkouts: number;
+  cloudSyncEnabled?: boolean;
 }
 
 export interface ExercisePR {
