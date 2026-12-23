@@ -328,8 +328,9 @@ export default function ProfileScreen() {
 
   const handleReset = () => {
     setSettingsDialog({
-      title: 'Reset App Data?',
-      message: 'This will restore the default sample workouts, routines, and exercises.',
+      title: 'Reset Data?',
+      message:
+        'This will clear all logged workouts, PRs, volume, measurements, photos, and steps, making the app fresh while keeping workout routines.',
       buttons: [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -1098,7 +1099,7 @@ export default function ProfileScreen() {
                 onPress={handleReset}
                 style={[styles.resetBtn, { backgroundColor: theme.dangerSoft }]}
               >
-                <Text style={[styles.resetText, { color: theme.danger }]}>Reset Sample Data</Text>
+                <Text style={[styles.resetText, { color: theme.danger }]}>Reset Data</Text>
               </Pressable>
             </ScrollView>
             <BulkyDialogModal dialog={settingsDialog} onDismiss={() => setSettingsDialog(null)} />

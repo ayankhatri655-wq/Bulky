@@ -15,7 +15,7 @@ import {
   WorkoutExercise,
   WorkoutSet,
 } from '../types/hevy';
-import { DEFAULT_EXERCISES, DEFAULT_ROUTINES, DEFAULT_WORKOUTS } from '../data/exercises';
+import { DEFAULT_EXERCISES, DEFAULT_ROUTINES } from '../data/exercises';
 import { ThemePalette, getTheme } from '../constants/theme';
 import { computeExercisePR, computeWorkoutVolumeKg, generateId } from '../utils/format';
 import { supabase } from '../lib/supabase';
@@ -118,7 +118,7 @@ const HevyContext = createContext<HevyContextValue | null>(null);
 
 export function HevyProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [workouts, setWorkouts] = useState<Workout[]>(DEFAULT_WORKOUTS);
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [routines, setRoutines] = useState<Routine[]>(DEFAULT_ROUTINES);
   const [exercises, setExercises] = useState<Exercise[]>(DEFAULT_EXERCISES);
   const [pinnedNotes, setPinnedNotes] = useState<Record<string, string>>({});
@@ -823,12 +823,13 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
 
   const resetAllData = useCallback(async () => {
     await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
-    setWorkouts(DEFAULT_WORKOUTS);
+    setWorkouts([]);
     setRoutines(DEFAULT_ROUTINES);
     setExercises(DEFAULT_EXERCISES);
     setPinnedNotes({});
     setMeasurements([]);
     setProgressPhotos([]);
+    setDailySteps({});
     setActiveWorkout(null);
     setSettings(DEFAULT_SETTINGS);
   }, []);
