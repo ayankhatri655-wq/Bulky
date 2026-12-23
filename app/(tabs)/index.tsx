@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -12,9 +12,9 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
+import { Workout } from '../../src/types/hevy';
 import { formatBandLabels } from '../../src/constants/bands';
 import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
-import { Workout } from '../../src/types/hevy';
 import {
   computeWorkoutCompletedSets,
   computeWorkoutPRCount,
@@ -27,10 +27,45 @@ import {
 } from '../../src/utils/format';
 
 export default function HomeScreen() {
-  const { theme, settings, workouts, activeWorkout, getExerciseById, deleteWorkout, startEmptyWorkout, startRoutineWorkout } = useHevy();
+  const {
+    theme,
+    settings,
+    workouts,
+    activeWorkout,
+    getExerciseById,
+    deleteWorkout,
+    startEmptyWorkout,
+    startRoutineWorkout,
+  } = useHevy();
+
   const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+
+  const todayExercises = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todays = workouts.filter((w) => w.startedAt.slice(0, 10) === todayKey);
+    const list: Array<{
+      id: string;
+      name: string;
+      setsCount: number;
+      volumeKg: number;
+    }> = [];
+    for (const w of todays) {
+      for (const ex of w.exercises) {
+        const info = getExerciseById(ex.exerciseId);
+        const completed = ex.sets.filter((s) => s.completed);
+        const vol = completed.reduce((acc, s) => acc + (s.weight ?? 0) * (s.reps ?? 0), 0);
+        list.push({
+          id: `${w.id}-${ex.id}`,
+          name: info?.name ?? ex.exerciseId,
+          setsCount: completed.length,
+          volumeKg: vol,
+        });
+      }
+    }
+    return list;
+  }, [workouts, getExerciseById]);
 
   const handleDelete = (id: string) => {
     setDialog({
@@ -58,18 +93,41 @@ export default function HomeScreen() {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.feedHeader}>
-            <Text style={[styles.feedTitle, { color: theme.text }]}>Workout History</Text>
+            <View style={[styles.todayCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.todayTop}>
+                <View style={styles.todayTitleRow}>
+                  <Ionicons name="today-outline" size={18} color={theme.primary} />
+                  <Text style={[styles.todayTitle, { color: theme.text }]}>Today’s Exercises</Text>
+                </View>
+                <Text style={[styles.todayCount, { color: theme.primary }]}>
+                  {todayExercises.length} done
+                </Text>
+              </View>
+              {todayExercises.length === 0 ? (
+                <Text style={[styles.todayEmpty, { color: theme.textMuted }]}>
+                  No exercises logged today yet — start a workout to track today’s session.
+                </Text>
+              ) : (
+                <View style={{ gap: 6 }}>
+                  {todayExercises.map((item) => (
+                    <View key={item.id} style={styles.todayItem}>
+                      <Text style={[styles.todayExName, { color: theme.text }]} numberOfLines={1}>
+                        • {item.name}
+                      </Text>
+                      <Text style={[styles.todayExMeta, { color: theme.textSecondary }]}>
+                        {item.setsCount} sets · {formatWeight(item.volumeKg, settings.weightUnit)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+
+            <Text style={[styles.feedTitle, { color: theme.text, marginTop: 4 }]}>Workout History</Text>
             <Text style={[styles.feedSub, { color: theme.textSecondary }]}>
               {workouts.length} {workouts.length === 1 ? 'workout' : 'workouts'} logged
             </Text>
-            {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+          </View>
         }
         renderItem={({ item }) => {
           const volumeKg = computeWorkoutVolumeKg(item);
@@ -87,35 +145,14 @@ export default function HomeScreen() {
                   <Text style={[styles.cardDate, { color: theme.textMuted }]}>
                     {formatWorkoutDate(item.startedAt)}
                   </Text>
-                  {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+                </View>
                 {prs > 0 && (
                   <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
                     <Ionicons name="trophy" size={12} color={theme.warning} />
                     <Text style={[styles.prText, { color: theme.warning }]}>{prs} PR</Text>
-                    {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+                  </View>
                 )}
-                {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+              </View>
 
               {item.notes ? (
                 <Text style={[styles.notes, { color: theme.textSecondary }]} numberOfLines={2}>
@@ -137,46 +174,18 @@ export default function HomeScreen() {
                   <Text style={[styles.metricVal, { color: theme.text }]}>
                     {formatDuration(item.durationSeconds)}
                   </Text>
-                  {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+                </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Volume</Text>
                   <Text style={[styles.metricVal, { color: theme.text }]}>
                     {formatWeight(volumeKg, settings.weightUnit)}
                   </Text>
-                  {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+                </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Sets</Text>
                   <Text style={[styles.metricVal, { color: theme.text }]}>{sets}</Text>
-                  {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
-                {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+                </View>
+              </View>
 
               <View style={styles.exSummaryList}>
                 {item.exercises.slice(0, 4).map((ex) => {
@@ -192,14 +201,7 @@ export default function HomeScreen() {
                     +{item.exercises.length - 4} more exercises
                   </Text>
                 )}
-                {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+              </View>
             </Pressable>
           );
         }}
@@ -216,14 +218,7 @@ export default function HomeScreen() {
             >
               <Text style={styles.startBtnText}>Start Workout</Text>
             </Pressable>
-            {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+          </View>
         }
       />
 
@@ -237,139 +232,113 @@ export default function HomeScreen() {
         {selectedWorkout && (
           <SafeAreaProvider>
             <SafeAreaView style={[styles.modalContainer, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <Pressable onPress={() => setSelectedWorkout(null)} hitSlop={10}>
-                <Ionicons name="close" size={24} color={theme.text} />
-              </Pressable>
-              <Text style={[styles.modalTitle, { color: theme.text }]} numberOfLines={1}>
-                {selectedWorkout.title}
-              </Text>
-              <Pressable onPress={() => handleDelete(selectedWorkout.id)} hitSlop={10}>
-                <Ionicons name="trash-outline" size={22} color={theme.danger} />
-              </Pressable>
-              {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                <Pressable onPress={() => setSelectedWorkout(null)} hitSlop={10}>
+                  <Ionicons name="close" size={24} color={theme.text} />
+                </Pressable>
+                <Text style={[styles.modalTitle, { color: theme.text }]} numberOfLines={1}>
+                  {selectedWorkout.title}
+                </Text>
+                <Pressable onPress={() => handleDelete(selectedWorkout.id)} hitSlop={10}>
+                  <Ionicons name="trash-outline" size={22} color={theme.danger} />
+                </Pressable>
+              </View>
 
-            <ScrollView contentContainerStyle={styles.modalScroll}>
-              <Text style={[styles.detailDate, { color: theme.textMuted }]}>
-                {new Date(selectedWorkout.startedAt).toLocaleString()}
-              </Text>
+              <ScrollView contentContainerStyle={styles.modalScroll}>
+                <Text style={[styles.detailDate, { color: theme.textMuted }]}>
+                  {new Date(selectedWorkout.startedAt).toLocaleString()}
+                </Text>
 
-              <Pressable
-                onPress={() => {
-                  if (activeWorkout) {
-                    setDialog({
-                      title: 'Workout in Progress',
-                      message: 'Finish or discard your active workout first.',
-                    });
-                    return;
-                  }
-                  startRoutineWorkout({
-                    id: selectedWorkout.routineId ?? selectedWorkout.id,
-                    title: selectedWorkout.title,
-                    updatedAt: new Date().toISOString(),
-                    exercises: selectedWorkout.exercises.map((ex) => ({
-                      id: ex.id,
-                      exerciseId: ex.exerciseId,
-                      restSeconds: ex.restSeconds,
-                      sets: ex.sets.map((s) => ({
-                        id: s.id,
-                        type: s.type,
-                        targetWeight: s.weight,
-                        targetReps: s.reps,
-                        bandColors: s.bandColors,
+                <Pressable
+                  onPress={() => {
+                    if (activeWorkout) {
+                      setDialog({
+                        title: 'Workout in Progress',
+                        message: 'Finish or discard your active workout first.',
+                      });
+                      return;
+                    }
+                    startRoutineWorkout({
+                      id: selectedWorkout.routineId ?? selectedWorkout.id,
+                      title: selectedWorkout.title,
+                      updatedAt: new Date().toISOString(),
+                      exercises: selectedWorkout.exercises.map((ex) => ({
+                        id: ex.id,
+                        exerciseId: ex.exerciseId,
+                        restSeconds: ex.restSeconds,
+                        sets: ex.sets.map((s) => ({
+                          id: s.id,
+                          type: s.type,
+                          targetWeight: s.weight,
+                          targetReps: s.reps,
+                          bandColors: s.bandColors,
+                        })),
                       })),
-                    })),
-                  });
-                  setSelectedWorkout(null);
-                }}
-                style={[styles.repeatBtn, { backgroundColor: theme.primarySoft }]}
-              >
-                <Ionicons name="refresh" size={16} color={theme.primary} />
-                <Text style={[styles.repeatBtnText, { color: theme.primary }]}>Repeat This Workout</Text>
-              </Pressable>
+                    });
+                    setSelectedWorkout(null);
+                  }}
+                  style={[styles.repeatBtn, { backgroundColor: theme.primarySoft }]}
+                >
+                  <Ionicons name="refresh" size={16} color={theme.primary} />
+                  <Text style={[styles.repeatBtnText, { color: theme.primary }]}>Repeat This Workout</Text>
+                </Pressable>
 
-              {selectedWorkout.photos && selectedWorkout.photos.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.feedPhotoStrip}>
-                  {selectedWorkout.photos.map((uri) => (
-                    <Pressable key={uri} onPress={() => setPreviewPhoto(uri)}>
-                      <Image source={{ uri }} style={styles.detailPhoto} />
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              )}
+                {selectedWorkout.photos && selectedWorkout.photos.length > 0 && (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.feedPhotoStrip}>
+                    {selectedWorkout.photos.map((uri) => (
+                      <Pressable key={uri} onPress={() => setPreviewPhoto(uri)}>
+                        <Image source={{ uri }} style={styles.detailPhoto} />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
 
-              {selectedWorkout.exercises.map((ex) => {
-                const info = getExerciseById(ex.exerciseId);
-                let normalIdx = 0;
-                return (
-                  <View
-                    key={ex.id}
-                    style={[styles.detailCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                  >
-                    <Text style={[styles.detailExName, { color: theme.primary }]}>
-                      {info?.name ?? ex.exerciseId}
-                    </Text>
-                    {ex.sets.map((s) => {
-                      if (s.type === 'normal') normalIdx += 1;
-                      const badge = getSetTypeBadge(s.type, normalIdx);
-                      return (
-                        <View key={s.id} style={styles.detailSetRow}>
-                          <Text style={[styles.detailSetBadge, { color: theme.textMuted }]}>{badge}</Text>
-                          <Text style={[styles.detailSetVal, { color: theme.text }]}>
-                            {s.bandColors && s.bandColors.length > 0
-                              ? `${formatBandLabels(s.bandColors)} × ${s.reps ?? 0} reps`
-                              : `${s.weight !== null ? `${convertWeight(s.weight, settings.weightUnit)} ${settings.weightUnit}` : 'BW'} × ${s.reps ?? 0} reps`}
-                          </Text>
-                          {s.isPR && (
-                            <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
-                              <Text style={[styles.prText, { color: theme.warning }]}>PR</Text>
-                              {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
-                          )}
-                          {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
-                      );
-                    })}
-                    {/* Fullscreen Photo Preview */}
-      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
-        <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
-          {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
-        </Pressable>
-      </Modal>
-      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
-    </View>
-                );
-              })}
-            </ScrollView>
+                {selectedWorkout.exercises.map((ex) => {
+                  const info = getExerciseById(ex.exerciseId);
+                  let normalIdx = 0;
+                  return (
+                    <View
+                      key={ex.id}
+                      style={[styles.detailCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    >
+                      <Text style={[styles.detailExName, { color: theme.primary }]}>
+                        {info?.name ?? ex.exerciseId}
+                      </Text>
+                      {ex.sets.map((s) => {
+                        if (s.type === 'normal') normalIdx += 1;
+                        const badge = getSetTypeBadge(s.type, normalIdx);
+                        return (
+                          <View key={s.id} style={styles.detailSetRow}>
+                            <Text style={[styles.detailSetBadge, { color: theme.textMuted }]}>{badge}</Text>
+                            <Text style={[styles.detailSetVal, { color: theme.text }]}>
+                              {s.bandColors && s.bandColors.length > 0
+                                ? `${formatBandLabels(s.bandColors)} × ${s.reps ?? 0} reps`
+                                : `${s.weight !== null ? `${convertWeight(s.weight, settings.weightUnit)} ${settings.weightUnit}` : 'BW'} × ${s.reps ?? 0} reps`}
+                            </Text>
+                            {s.isPR && (
+                              <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
+                                <Text style={[styles.prText, { color: theme.warning }]}>PR</Text>
+                              </View>
+                            )}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+              </ScrollView>
             </SafeAreaView>
           </SafeAreaProvider>
         )}
       </Modal>
+
       {/* Fullscreen Photo Preview */}
       <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
         <Pressable style={styles.photoBackdrop} onPress={() => setPreviewPhoto(null)}>
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+
       <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
   );
@@ -378,7 +347,16 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   listContent: { padding: 14, gap: 12, paddingBottom: 100 },
-  feedHeader: { marginBottom: 4 },
+  feedHeader: { marginBottom: 4, gap: 4 },
+  todayCard: { borderRadius: 14, padding: 14, borderWidth: 1, gap: 8, marginBottom: 6 },
+  todayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  todayTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  todayTitle: { fontSize: 15, fontWeight: '800' },
+  todayCount: { fontSize: 13, fontWeight: '700' },
+  todayEmpty: { fontSize: 13, lineHeight: 18 },
+  todayItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  todayExName: { fontSize: 13.5, fontWeight: '600', flex: 1 },
+  todayExMeta: { fontSize: 12.5, fontWeight: '700' },
   feedTitle: { fontSize: 22, fontWeight: '800' },
   feedSub: { fontSize: 13, marginTop: 2 },
   card: { borderRadius: 14, padding: 14, borderWidth: 1, gap: 10 },

@@ -17,7 +17,7 @@ import {
 } from '../types/hevy';
 import { DEFAULT_EXERCISES, DEFAULT_ROUTINES, DEFAULT_WORKOUTS } from '../data/exercises';
 import { ThemePalette, getTheme } from '../constants/theme';
-import { computeExercisePR, generateId } from '../utils/format';
+import { computeExercisePR, computeWorkoutVolumeKg, generateId } from '../utils/format';
 import { supabase } from '../lib/supabase';
 import { BulkyPayload, pullAllFromCloud, pushAllToCloud } from '../services/sync';
 
@@ -72,7 +72,7 @@ interface HevyContextValue {
   startEmptyWorkout: (title?: string) => void;
   startRoutineWorkout: (routine: Routine) => void;
   discardActiveWorkout: () => void;
-  finishActiveWorkout: () => Workout | null;
+  finishActiveWorkout: (journeyPhotoUri?: string) => Workout | null;
   updateActiveWorkoutMeta: (patch: Partial<Pick<ActiveWorkout, 'title' | 'notes'>>) => void;
   addPhotoToActiveWorkout: (uri: string) => void;
   removePhotoFromActiveWorkout: (uri: string) => void;
@@ -453,50 +453,88 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     setRestRemaining(0);
   }, []);
 
-  const finishActiveWorkout = useCallback((): Workout | null => {
-    if (!activeWorkout) return null;
-    const endedAt = new Date();
-    const startedAt = new Date(activeWorkout.startedAt);
-    const durationSeconds = Math.max(1, Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000));
+  const finishActiveWorkout = useCallback(
+    (journeyPhotoUri?: string): Workout | null => {
+      if (!activeWorkout) return null;
+      const endedAt = new Date();
+      const startedAt = new Date(activeWorkout.startedAt);
+      const durationSeconds = Math.max(
+        1,
+        Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000)
+      );
 
-    // Keep exercises that have at least one completed set (or keep all if user logged sets)
-    const cleanedExercises: WorkoutExercise[] = activeWorkout.exercises
-      .map((ex) => {
-        const prevPR = computeExercisePR(workouts, ex.exerciseId);
-        let sessionBestWeight = prevPR.bestWeightKg;
+      // Keep exercises that have at least one completed set
+      const cleanedExercises: WorkoutExercise[] = activeWorkout.exercises
+        .map((ex) => {
+          const prevPR = computeExercisePR(workouts, ex.exerciseId);
+          let sessionBestWeight = prevPR.bestWeightKg;
 
-        const sets = ex.sets
-          .filter((s) => s.completed)
-          .map((s) => {
-            const w = s.weight ?? 0;
-            const isPR = w > 0 && w > sessionBestWeight;
-            if (isPR) sessionBestWeight = w;
-            return { ...s, isPR };
-          });
+          const sets = ex.sets
+            .filter((s) => s.completed)
+            .map((s) => {
+              const w = s.weight ?? 0;
+              const isPR = w > 0 && w > sessionBestWeight;
+              if (isPR) sessionBestWeight = w;
+              return { ...s, isPR };
+            });
 
-        return { ...ex, sets };
-      })
-      .filter((ex) => ex.sets.length > 0);
+          return { ...ex, sets };
+        })
+        .filter((ex) => ex.sets.length > 0);
 
-    const completedWorkout: Workout = {
-      id: generateId('w'),
-      title: activeWorkout.title.trim() || 'Workout',
-      notes: activeWorkout.notes.trim() || undefined,
-      photos: activeWorkout.photos?.length ? activeWorkout.photos : undefined,
-      startedAt: activeWorkout.startedAt,
-      endedAt: endedAt.toISOString(),
-      durationSeconds,
-      exercises: cleanedExercises,
-      routineId: activeWorkout.routineId,
-    };
+      const allPhotos = [
+        ...(activeWorkout.photos ?? []),
+        ...(journeyPhotoUri ? [journeyPhotoUri] : []),
+      ];
 
-    setWorkouts((prev) => [completedWorkout, ...prev]);
-    setActiveWorkout(null);
-    setIsRestRunning(false);
-    setRestRemaining(0);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    return completedWorkout;
-  }, [activeWorkout, workouts]);
+      const completedWorkout: Workout = {
+        id: generateId('w'),
+        title: activeWorkout.title.trim() || 'Workout',
+        notes: activeWorkout.notes.trim() || undefined,
+        photos: allPhotos.length > 0 ? allPhotos : undefined,
+        startedAt: activeWorkout.startedAt,
+        endedAt: endedAt.toISOString(),
+        durationSeconds,
+        exercises: cleanedExercises,
+        routineId: activeWorkout.routineId,
+      };
+
+      setWorkouts((prev) => [completedWorkout, ...prev]);
+
+      // Save Fitness Journey photo with full workout metadata
+      if (journeyPhotoUri) {
+        const volKg = computeWorkoutVolumeKg(completedWorkout);
+        const summary = cleanedExercises
+          .map((ex) => {
+            const name = exercises.find((e) => e.id === ex.exerciseId)?.name ?? ex.exerciseId;
+            return `${ex.sets.length}× ${name}`;
+          })
+          .join(', ');
+        const latestW = measurements.find((m) => m.weightKg)?.weightKg ?? null;
+        setProgressPhotos((prev) => [
+          {
+            id: generateId('photo'),
+            takenAt: endedAt.toISOString(),
+            uri: journeyPhotoUri,
+            weightKg: latestW,
+            label: completedWorkout.title,
+            workoutId: completedWorkout.id,
+            workoutTitle: completedWorkout.title,
+            volumeKg: volKg,
+            exercisesSummary: summary,
+          },
+          ...prev,
+        ]);
+      }
+
+      setActiveWorkout(null);
+      setIsRestRunning(false);
+      setRestRemaining(0);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      return completedWorkout;
+    },
+    [activeWorkout, workouts, exercises, measurements]
+  );
 
   const updateActiveWorkoutMeta = useCallback(
     (patch: Partial<Pick<ActiveWorkout, 'title' | 'notes'>>) => {

@@ -171,6 +171,10 @@ export interface ProgressPhoto {
   weightKg?: number | null;
   label?: string;
   notes?: string;
+  workoutId?: string;
+  workoutTitle?: string;
+  volumeKg?: number;
+  exercisesSummary?: string;
 }
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';

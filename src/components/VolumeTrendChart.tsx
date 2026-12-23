@@ -1,22 +1,24 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Polyline, Stop } from 'react-native-svg';
 import { useHevy } from '../context/HevyContext';
 import { convertWeight } from '../utils/format';
 
-interface BarItem {
+export interface VolumeBarItem {
   key: string;
   label: string;
+  fullLabel: string;
   vol: number;
 }
 
 interface Props {
-  bars: BarItem[];
+  bars: VolumeBarItem[];
   maxVol: number;
   mode: 'line' | 'bar';
+  onSelectBar?: (item: VolumeBarItem) => void;
 }
 
-export function VolumeTrendChart({ bars, maxVol, mode }: Props) {
+export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
   const { theme, settings } = useHevy();
 
   if (mode === 'bar') {
@@ -25,7 +27,11 @@ export function VolumeTrendChart({ bars, maxVol, mode }: Props) {
         {bars.map((d) => {
           const pct = Math.max(6, Math.round((d.vol / maxVol) * 100));
           return (
-            <View key={d.key} style={styles.barCol}>
+            <Pressable
+              key={d.key}
+              onPress={() => onSelectBar?.(d)}
+              style={styles.barCol}
+            >
               <Text style={[styles.barVal, { color: theme.textMuted }]} numberOfLines={1}>
                 {d.vol > 0 ? Math.round(convertWeight(d.vol, settings.weightUnit)) : ''}
               </Text>
@@ -41,7 +47,7 @@ export function VolumeTrendChart({ bars, maxVol, mode }: Props) {
                 />
               </View>
               <Text style={[styles.barLabel, { color: theme.textSecondary }]}>{d.label}</Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -126,9 +132,11 @@ export function VolumeTrendChart({ bars, maxVol, mode }: Props) {
 
       <View style={styles.xLabelsRow}>
         {bars.map((b) => (
-          <Text key={b.key} style={[styles.barLabel, { color: theme.textSecondary }]}>
-            {b.label}
-          </Text>
+          <Pressable key={b.key} onPress={() => onSelectBar?.(b)} hitSlop={8} style={styles.xLabelBtn}>
+            <Text style={[styles.barLabel, { color: b.vol > 0 ? theme.primary : theme.textSecondary }]}>
+              {b.label}
+            </Text>
+          </Pressable>
         ))}
       </View>
     </View>
@@ -143,5 +151,6 @@ const styles = StyleSheet.create({
   barFill: { width: '100%', borderRadius: 6 },
   barLabel: { fontSize: 11, fontWeight: '700' },
   lineWrap: { gap: 4 },
-  xLabelsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 },
+  xLabelsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6 },
+  xLabelBtn: { paddingHorizontal: 4, paddingVertical: 4 },
 });

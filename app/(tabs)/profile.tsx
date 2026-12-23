@@ -20,7 +20,8 @@ import { MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { AccentTheme } from '../../src/types/hevy';
 import { AuthModal } from '../../src/components/AuthModal';
 import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
-import { VolumeTrendChart } from '../../src/components/VolumeTrendChart';
+import { VolumeTrendChart, VolumeBarItem } from '../../src/components/VolumeTrendChart';
+import { formatBandLabels } from '../../src/constants/bands';
 import {
   exportAllAsJson,
   exportWorkoutsAsCsv,
@@ -29,8 +30,10 @@ import {
 import {
   computeWorkoutCompletedSets,
   computeWorkoutVolumeKg,
+  convertWeight,
   formatDuration,
   formatWeight,
+  getSetTypeBadge,
 } from '../../src/utils/format';
 
 const REST_PRESETS = [60, 90, 120, 180];
@@ -79,6 +82,8 @@ export default function ProfileScreen() {
   const [stepsDraft, setStepsDraft] = useState('');
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>('week');
   const [chartMode, setChartMode] = useState<'line' | 'bar'>('line');
+  const [selectedPeriodBar, setSelectedPeriodBar] = useState<VolumeBarItem | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [settingsDialog, setSettingsDialog] = useState<DialogState | null>(null);
   const [nameDraft, setNameDraft] = useState(settings.name);
@@ -148,7 +153,7 @@ export default function ProfileScreen() {
 
     // Period-based volume & workout tracking
     const today = new Date();
-    let periodBars: Array<{ key: string; label: string; vol: number }> = [];
+    let periodBars: Array<VolumeBarItem & { workoutIds: string[]; photoUris: string[] }> = [];
     let periodStartMs = 0;
 
     if (statsPeriod === 'week') {
@@ -158,10 +163,25 @@ export default function ProfileScreen() {
         d.setDate(today.getDate() - (6 - i));
         const key = d.toISOString().slice(0, 10);
         const label = d.toLocaleDateString(undefined, { weekday: 'narrow' });
-        const vol = workouts
-          .filter((w) => w.startedAt.slice(0, 10) === key)
-          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
-        return { key, label, vol };
+        const fullLabel = d.toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        });
+        const dayWorkouts = workouts.filter((w) => w.startedAt.slice(0, 10) === key);
+        const vol = dayWorkouts.reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        const dayPhotos = [
+          ...dayWorkouts.flatMap((w) => w.photos ?? []),
+          ...progressPhotos.filter((p) => p.takenAt.slice(0, 10) === key).map((p) => p.uri),
+        ];
+        return {
+          key,
+          label,
+          fullLabel,
+          vol,
+          workoutIds: dayWorkouts.map((w) => w.id),
+          photoUris: Array.from(new Set(dayPhotos)),
+        };
       });
     } else if (statsPeriod === 'month') {
       const year = today.getFullYear();
@@ -176,18 +196,29 @@ export default function ProfileScreen() {
         [22, daysInMonth],
       ];
       periodBars = weeks.map(([startDay, endDay], idx) => {
-        const vol = workouts
-          .filter((w) => {
-            const d = new Date(w.startedAt);
-            return (
-              d.getFullYear() === year &&
-              d.getMonth() === month &&
-              d.getDate() >= startDay &&
-              d.getDate() <= endDay
-            );
-          })
-          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
-        return { key: `w-${idx}`, label: `W${idx + 1}`, vol };
+        const matchesDate = (iso: string) => {
+          const d = new Date(iso);
+          return (
+            d.getFullYear() === year &&
+            d.getMonth() === month &&
+            d.getDate() >= startDay &&
+            d.getDate() <= endDay
+          );
+        };
+        const wkWorkouts = workouts.filter((w) => matchesDate(w.startedAt));
+        const vol = wkWorkouts.reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        const wkPhotos = [
+          ...wkWorkouts.flatMap((w) => w.photos ?? []),
+          ...progressPhotos.filter((p) => matchesDate(p.takenAt)).map((p) => p.uri),
+        ];
+        return {
+          key: `w-${idx}`,
+          label: `W${idx + 1}`,
+          fullLabel: `${monthStart.toLocaleDateString(undefined, { month: 'short' })} ${startDay}–${endDay}`,
+          vol,
+          workoutIds: wkWorkouts.map((w) => w.id),
+          photoUris: Array.from(new Set(wkPhotos)),
+        };
       });
     } else {
       const numMonths = statsPeriod === '3m' ? 3 : statsPeriod === '6m' ? 6 : 12;
@@ -198,16 +229,24 @@ export default function ProfileScreen() {
         const y = d.getFullYear();
         const m = d.getMonth();
         const label = d.toLocaleDateString(undefined, { month: 'short' });
-        const vol = workouts
-          .filter((w) => {
-            const wd = new Date(w.startedAt);
-            return wd.getFullYear() === y && wd.getMonth() === m;
-          })
-          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        const fullLabel = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        const matchesMonth = (iso: string) => {
+          const wd = new Date(iso);
+          return wd.getFullYear() === y && wd.getMonth() === m;
+        };
+        const mWorkouts = workouts.filter((w) => matchesMonth(w.startedAt));
+        const vol = mWorkouts.reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        const mPhotos = [
+          ...mWorkouts.flatMap((w) => w.photos ?? []),
+          ...progressPhotos.filter((p) => matchesMonth(p.takenAt)).map((p) => p.uri),
+        ];
         return {
           key: `${y}-${m}`,
           label: numMonths === 12 ? label.slice(0, 1) : label,
+          fullLabel,
           vol,
+          workoutIds: mWorkouts.map((w) => w.id),
+          photoUris: Array.from(new Set(mPhotos)),
         };
       });
     }
@@ -232,7 +271,7 @@ export default function ProfileScreen() {
       periodDuration,
       maxVol,
     };
-  }, [workouts, getExerciseById, statsPeriod]);
+  }, [workouts, progressPhotos, getExerciseById, statsPeriod]);
 
   const handlePickAvatar = async () => {
     try {
@@ -475,7 +514,15 @@ export default function ProfileScreen() {
           {formatWeight(stats.periodVolumeKg, settings.weightUnit)} total volume
         </Text>
 
-        <VolumeTrendChart bars={stats.periodBars} maxVol={stats.maxVol} mode={chartMode} />
+        <VolumeTrendChart
+          bars={stats.periodBars}
+          maxVol={stats.maxVol}
+          mode={chartMode}
+          onSelectBar={(item) => setSelectedPeriodBar(item)}
+        />
+        <Text style={{ color: theme.textMuted, fontSize: 11, textAlign: 'center' }}>
+          Tap any day or period above to view workouts & photos
+        </Text>
 
         {/* Smart Training Suggestion */}
         <View style={[styles.suggestionBox, { backgroundColor: theme.primarySoft, borderColor: theme.border }]}>
@@ -945,6 +992,130 @@ export default function ProfileScreen() {
 
       <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
       <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
+
+      {/* Day / Period Training Details Modal */}
+      <Modal
+        visible={!!selectedPeriodBar}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSelectedPeriodBar(null)}
+      >
+        {selectedPeriodBar && (() => {
+          const barData = stats.periodBars.find((b) => b.key === selectedPeriodBar.key);
+          const dayWorkouts = workouts.filter((w) => barData?.workoutIds.includes(w.id));
+          const photos = barData?.photoUris ?? [];
+          const dayDuration = dayWorkouts.reduce((acc, w) => acc + w.durationSeconds, 0);
+          return (
+            <SafeAreaProvider>
+              <SafeAreaView
+                style={[styles.modalContainer, { backgroundColor: theme.background }]}
+                edges={['top', 'bottom']}
+              >
+                <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                  <Pressable onPress={() => setSelectedPeriodBar(null)} hitSlop={10}>
+                    <Ionicons name="close" size={24} color={theme.text} />
+                  </Pressable>
+                  <Text style={[styles.modalTitle, { color: theme.text }]}>
+                    {selectedPeriodBar.fullLabel}
+                  </Text>
+                  <View style={{ width: 24 }} />
+                </View>
+
+                <ScrollView contentContainerStyle={styles.modalScroll}>
+                  <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                    <View style={styles.cardHeader}>
+                      <Text style={[styles.cardTitle, { color: theme.text }]}>
+                        {dayWorkouts.length} {dayWorkouts.length === 1 ? 'Workout' : 'Workouts'}
+                      </Text>
+                      <Text style={[styles.goalVal, { color: theme.primary }]}>
+                        {formatWeight(selectedPeriodBar.vol, settings.weightUnit)}
+                      </Text>
+                    </View>
+                    <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                      Total Duration: {formatDuration(dayDuration)}
+                    </Text>
+                  </View>
+
+                  {photos.length > 0 && (
+                    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                      <Text style={[styles.cardTitle, { color: theme.text }]}>Fitness Journey Photos</Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                        {photos.map((uri) => (
+                          <Pressable key={uri} onPress={() => setPreviewPhoto(uri)}>
+                            <Image source={{ uri }} style={{ width: 120, height: 120, borderRadius: 12 }} />
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  {dayWorkouts.length === 0 ? (
+                    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, alignItems: 'center', padding: 28 }]}>
+                      <Ionicons name="barbell-outline" size={34} color={theme.textMuted} />
+                      <Text style={{ color: theme.textMuted, fontSize: 14 }}>
+                        No workouts recorded on {selectedPeriodBar.fullLabel}.
+                      </Text>
+                    </View>
+                  ) : (
+                    dayWorkouts.map((w) => (
+                      <View
+                        key={w.id}
+                        style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                      >
+                        <View style={styles.cardHeader}>
+                          <Text style={[styles.cardTitle, { color: theme.text }]}>{w.title}</Text>
+                          <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                            {new Date(w.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </Text>
+                        </View>
+                        {w.exercises.map((ex) => {
+                          const info = getExerciseById(ex.exerciseId);
+                          let nIdx = 0;
+                          return (
+                            <View key={ex.id} style={{ gap: 4, paddingTop: 4 }}>
+                              <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 14 }}>
+                                {info?.name ?? ex.exerciseId}
+                              </Text>
+                              {ex.sets.map((s) => {
+                                if (s.type === 'normal') nIdx += 1;
+                                const badge = getSetTypeBadge(s.type, nIdx);
+                                return (
+                                  <Text key={s.id} style={{ color: theme.textSecondary, fontSize: 13 }}>
+                                    {badge}.{' '}
+                                    {s.bandColors?.length
+                                      ? `${formatBandLabels(s.bandColors)} × ${s.reps ?? 0} reps`
+                                      : `${
+                                          s.weight !== null
+                                            ? `${convertWeight(s.weight, settings.weightUnit)} ${settings.weightUnit}`
+                                            : 'BW'
+                                        } × ${s.reps ?? 0} reps`}
+                                    {s.isPR ? '  🏆 PR' : ''}
+                                  </Text>
+                                );
+                              })}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </SafeAreaView>
+            </SafeAreaProvider>
+          );
+        })()}
+      </Modal>
+
+      <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center', padding: 16 }}
+          onPress={() => setPreviewPhoto(null)}
+        >
+          {previewPhoto && (
+            <Image source={{ uri: previewPhoto }} style={{ width: '100%', height: '85%' }} resizeMode="contain" />
+          )}
+        </Pressable>
+      </Modal>
 
       {/* Edit Today Steps Modal */}
       <Modal

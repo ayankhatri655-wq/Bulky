@@ -101,8 +101,46 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
       });
       return;
     }
-    const saved = finishActiveWorkout();
-    if (saved) onFinished(saved);
+
+    setDialog({
+      title: 'Fitness Journey Photo?',
+      message:
+        'Would you like to take a fitness journey photo to save with today’s workout volume, exercises, reps, date, and time?',
+      buttons: [
+        {
+          text: 'No, Finish',
+          style: 'cancel',
+          onPress: () => {
+            const saved = finishActiveWorkout();
+            if (saved) onFinished(saved);
+          },
+        },
+        {
+          text: 'Yes, Camera',
+          style: 'default',
+          onPress: async () => {
+            try {
+              const perm = await ImagePicker.requestCameraPermissionsAsync();
+              if (!perm.granted) {
+                const saved = finishActiveWorkout();
+                if (saved) onFinished(saved);
+                return;
+              }
+              const res = await ImagePicker.launchCameraAsync({
+                mediaTypes: ['images'],
+                quality: 0.85,
+              });
+              const uri = !res.canceled ? res.assets[0]?.uri : undefined;
+              const saved = finishActiveWorkout(uri);
+              if (saved) onFinished(saved);
+            } catch {
+              const saved = finishActiveWorkout();
+              if (saved) onFinished(saved);
+            }
+          },
+        },
+      ],
+    });
   };
 
   const handleDiscard = () => {
