@@ -15,17 +15,20 @@ interface Props {
   bars: VolumeBarItem[];
   maxVol: number;
   mode: 'line' | 'bar';
+  selectedKey?: string | null;
   onSelectBar?: (item: VolumeBarItem) => void;
 }
 
-export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
+export function VolumeTrendChart({ bars, maxVol, mode, selectedKey, onSelectBar }: Props) {
   const { theme, settings } = useHevy();
+  const hasVolume = bars.some((b) => b.vol > 0);
 
   if (mode === 'bar') {
     return (
       <View style={styles.chartRow}>
         {bars.map((d) => {
-          const pct = Math.max(6, Math.round((d.vol / maxVol) * 100));
+          const pct = d.vol > 0 ? Math.max(8, Math.round((d.vol / maxVol) * 100)) : 4;
+          const isSelected = selectedKey === d.key;
           return (
             <Pressable
               key={d.key}
@@ -42,11 +45,20 @@ export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
                     {
                       height: `${pct}%`,
                       backgroundColor: d.vol > 0 ? theme.primary : theme.surfaceHighlight,
+                      borderWidth: isSelected ? 1.5 : 0,
+                      borderColor: isSelected ? theme.text : 'transparent',
                     },
                   ]}
                 />
               </View>
-              <Text style={[styles.barLabel, { color: theme.textSecondary }]}>{d.label}</Text>
+              <Text
+                style={[
+                  styles.barLabel,
+                  { color: isSelected || d.vol > 0 ? theme.primary : theme.textSecondary },
+                ]}
+              >
+                {d.label}
+              </Text>
             </Pressable>
           );
         })}
@@ -54,25 +66,23 @@ export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
     );
   }
 
-  // Smooth SVG Line + Gradient Area Chart
+  // Smooth SVG Line + Gradient Area Chart aligned 1:1 with equal-width Day/Month/Year columns
   const width = 300;
   const height = 110;
-  const padX = 14;
   const padY = 14;
-  const innerW = width - padX * 2;
   const innerH = height - padY * 2;
+  const count = Math.max(1, bars.length);
 
   const points = bars.map((b, i) => {
-    const x =
-      bars.length <= 1 ? width / 2 : padX + (i / (bars.length - 1)) * innerW;
-    const ratio = maxVol > 0 ? b.vol / maxVol : 0;
+    const x = ((i + 0.5) / count) * width;
+    const ratio = maxVol > 0 && hasVolume ? b.vol / maxVol : 0;
     const y = padY + innerH - ratio * innerH;
     return { x, y, ...b };
   });
 
   const polyPoints = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const areaPoints =
-    points.length > 0
+    hasVolume && points.length > 0
       ? `${points[0].x.toFixed(1)},${(padY + innerH).toFixed(1)} ${polyPoints} ${points[
           points.length - 1
         ].x.toFixed(1)},${(padY + innerH).toFixed(1)}`
@@ -80,7 +90,7 @@ export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
 
   return (
     <View style={styles.lineWrap}>
-      <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="volGrad" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0%" stopColor={theme.primary} stopOpacity="0.35" />
@@ -94,9 +104,9 @@ export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
           return (
             <Line
               key={g}
-              x1={padX}
+              x1={8}
               y1={gy}
-              x2={width - padX}
+              x2={width - 8}
               y2={gy}
               stroke={theme.border}
               strokeWidth={1}
@@ -110,34 +120,51 @@ export function VolumeTrendChart({ bars, maxVol, mode, onSelectBar }: Props) {
           <Polyline
             points={polyPoints}
             fill="none"
-            stroke={theme.primary}
-            strokeWidth={2.5}
+            stroke={hasVolume ? theme.primary : theme.surfaceHighlight}
+            strokeWidth={hasVolume ? 2.5 : 1.5}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
         ) : null}
 
-        {points.map((p) => (
-          <Circle
-            key={p.key}
-            cx={p.x}
-            cy={p.y}
-            r={p.vol > 0 ? 4 : 2.5}
-            fill={p.vol > 0 ? theme.primary : theme.surfaceHighlight}
-            stroke={theme.surface}
-            strokeWidth={1.5}
-          />
-        ))}
+        {points.map((p) => {
+          const isSelected = selectedKey === p.key;
+          return (
+            <Circle
+              key={p.key}
+              cx={p.x}
+              cy={p.y}
+              r={isSelected ? 5 : p.vol > 0 ? 4 : 2.5}
+              fill={p.vol > 0 || isSelected ? theme.primary : theme.surfaceHighlight}
+              stroke={theme.surface}
+              strokeWidth={1.5}
+            />
+          );
+        })}
       </Svg>
 
       <View style={styles.xLabelsRow}>
-        {bars.map((b) => (
-          <Pressable key={b.key} onPress={() => onSelectBar?.(b)} hitSlop={8} style={styles.xLabelBtn}>
-            <Text style={[styles.barLabel, { color: b.vol > 0 ? theme.primary : theme.textSecondary }]}>
-              {b.label}
-            </Text>
-          </Pressable>
-        ))}
+        {bars.map((b) => {
+          const isSelected = selectedKey === b.key;
+          return (
+            <Pressable
+              key={b.key}
+              onPress={() => onSelectBar?.(b)}
+              hitSlop={6}
+              style={styles.xLabelBtn}
+            >
+              <Text
+                style={[
+                  styles.barLabel,
+                  { color: isSelected || b.vol > 0 ? theme.primary : theme.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {b.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -151,6 +178,6 @@ const styles = StyleSheet.create({
   barFill: { width: '100%', borderRadius: 6 },
   barLabel: { fontSize: 11, fontWeight: '700' },
   lineWrap: { gap: 4 },
-  xLabelsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6 },
-  xLabelBtn: { paddingHorizontal: 4, paddingVertical: 4 },
+  xLabelsRow: { flexDirection: 'row', alignItems: 'center' },
+  xLabelBtn: { flex: 1, alignItems: 'center', paddingVertical: 4 },
 });

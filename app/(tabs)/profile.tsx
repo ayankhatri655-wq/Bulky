@@ -183,22 +183,28 @@ export default function ProfileScreen() {
     let periodStartMs = 0;
 
     if (statsPeriod === 'week') {
+      const toLocalKey = (dt: Date) =>
+        `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+          dt.getDate()
+        ).padStart(2, '0')}`;
       periodStartMs = today.getTime() - 6 * 86400000;
       periodBars = Array.from({ length: 7 }, (_, i) => {
         const d = new Date(today);
         d.setDate(today.getDate() - (6 - i));
-        const key = d.toISOString().slice(0, 10);
+        const key = toLocalKey(d);
         const label = d.toLocaleDateString(undefined, { weekday: 'narrow' });
         const fullLabel = d.toLocaleDateString(undefined, {
           weekday: 'short',
           month: 'short',
           day: 'numeric',
         });
-        const dayWorkouts = workouts.filter((w) => w.startedAt.slice(0, 10) === key);
+        const dayWorkouts = workouts.filter((w) => toLocalKey(new Date(w.startedAt)) === key);
         const vol = dayWorkouts.reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
         const dayPhotos = [
           ...dayWorkouts.flatMap((w) => w.photos ?? []),
-          ...progressPhotos.filter((p) => p.takenAt.slice(0, 10) === key).map((p) => p.uri),
+          ...progressPhotos
+            .filter((p) => toLocalKey(new Date(p.takenAt)) === key)
+            .map((p) => p.uri),
         ];
         return {
           key,
@@ -545,6 +551,7 @@ export default function ProfileScreen() {
           bars={stats.periodBars}
           maxVol={stats.maxVol}
           mode={chartMode}
+          selectedKey={selectedPeriodBar?.key}
           onSelectBar={(item) => setSelectedPeriodBar(item)}
         />
         <Text style={{ color: theme.textMuted, fontSize: 11, textAlign: 'center' }}>
