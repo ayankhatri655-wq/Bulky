@@ -65,6 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           },
         },
       ],
+      './plugins/withBulkyWidgets',
     ],
   };
 };

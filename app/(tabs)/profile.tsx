@@ -22,6 +22,7 @@ import { AuthModal } from '../../src/components/AuthModal';
 import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 import { VolumeTrendChart, VolumeBarItem } from '../../src/components/VolumeTrendChart';
 import { formatBandLabels } from '../../src/constants/bands';
+import { buildWidgetSnapshot, syncAndroidWidgets } from '../../src/services/widgetBridge';
 import {
   exportAllAsJson,
   exportWorkoutsAsCsv,
@@ -84,8 +85,22 @@ export default function ProfileScreen() {
   const [chartMode, setChartMode] = useState<'line' | 'bar'>('line');
   const [selectedPeriodBar, setSelectedPeriodBar] = useState<VolumeBarItem | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+  const [widgetsPreviewOpen, setWidgetsPreviewOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [settingsDialog, setSettingsDialog] = useState<DialogState | null>(null);
+
+  const widgetSnapshot = useMemo(
+    () =>
+      buildWidgetSnapshot({
+        settings,
+        workouts,
+        measurements,
+        exercises,
+        activeWorkout: null,
+        todaySteps,
+      }),
+    [settings, workouts, measurements, exercises, todaySteps]
+  );
   const [nameDraft, setNameDraft] = useState(settings.name);
   const [usernameDraft, setUsernameDraft] = useState(settings.username);
   const [bioDraft, setBioDraft] = useState(settings.bio);
@@ -862,6 +877,64 @@ export default function ProfileScreen() {
                 </Pressable>
               </View>
 
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>HOME SCREEN WIDGETS</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.settingRow}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Widget Theme</Text>
+                  <View style={styles.segRow}>
+                    {(['auto', 'dark', 'light'] as const).map((wt) => {
+                      const active = (settings.widgetTheme ?? 'auto') === wt;
+                      return (
+                        <Pressable
+                          key={wt}
+                          onPress={() => updateSettings({ widgetTheme: wt })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 12 }}>
+                            {wt.charAt(0).toUpperCase() + wt.slice(1)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Show Bulky Badge</Text>
+                  <Switch
+                    value={settings.widgetShowLabels !== false}
+                    onValueChange={(val) => updateSettings({ widgetShowLabels: val })}
+                    trackColor={{ false: theme.surfaceHighlight, true: theme.primarySoft }}
+                    thumbColor={settings.widgetShowLabels !== false ? theme.primary : theme.textMuted}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={() => setWidgetsPreviewOpen(true)}
+                  style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.primary }]}>Preview All 8 Widgets</Text>
+                  <Ionicons name="apps-outline" size={18} color={theme.primary} />
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    syncAndroidWidgets(widgetSnapshot);
+                    setSettingsDialog({
+                      title: 'Widgets Refreshed',
+                      message: 'Synced your live workouts, steps, streak, and PRs to all home-screen widgets.',
+                    });
+                  }}
+                  style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Sync Widgets Now</Text>
+                  <Ionicons name="sync-outline" size={18} color={theme.primary} />
+                </Pressable>
+              </View>
+
               <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>CLOUD SYNC & ACCOUNT</Text>
               <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.settingRow}>
@@ -986,6 +1059,138 @@ export default function ProfileScreen() {
               </Pressable>
             </ScrollView>
             <BulkyDialogModal dialog={settingsDialog} onDismiss={() => setSettingsDialog(null)} />
+
+            {/* Live Home-Screen Widgets Preview Modal */}
+            <Modal
+              visible={widgetsPreviewOpen}
+              animationType="slide"
+              presentationStyle="pageSheet"
+              onRequestClose={() => setWidgetsPreviewOpen(false)}
+            >
+              <SafeAreaProvider>
+                <SafeAreaView
+                  style={[styles.modalContainer, { backgroundColor: theme.background }]}
+                  edges={['top', 'bottom']}
+                >
+                  <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                    <Pressable onPress={() => setWidgetsPreviewOpen(false)} hitSlop={10}>
+                      <Ionicons name="close" size={24} color={theme.text} />
+                    </Pressable>
+                    <Text style={[styles.modalTitle, { color: theme.text }]}>Home Screen Widgets</Text>
+                    <View style={{ width: 24 }} />
+                  </View>
+
+                  <ScrollView contentContainerStyle={styles.modalScroll}>
+                    <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 19 }}>
+                      Long-press your Android home screen → Widgets → Bulky to add any of these 8 live widgets:
+                    </Text>
+
+                    <View style={styles.widgetPreviewGrid}>
+                      {[
+                        {
+                          title: 'Daily Activity',
+                          val: `${widgetSnapshot.todaySteps.toLocaleString()} steps`,
+                          sub: `~${widgetSnapshot.todayKcal} kcal · Goal ${widgetSnapshot.dailyStepsGoal.toLocaleString()}`,
+                        },
+                        {
+                          title: 'Quick Start',
+                          val: 'Start Workout',
+                          sub: '1-tap workout launcher',
+                        },
+                        {
+                          title: 'Workout Streak',
+                          val: `${widgetSnapshot.currentStreak} days`,
+                          sub: `Best: ${widgetSnapshot.bestStreak} days`,
+                        },
+                        {
+                          title: 'Weekly Goal',
+                          val: `${widgetSnapshot.weeklyWorkouts} / ${widgetSnapshot.weeklyGoal}`,
+                          sub: 'Workouts this week',
+                        },
+                        {
+                          title: 'Weight Tracker',
+                          val: widgetSnapshot.latestWeight,
+                          sub: widgetSnapshot.weightDelta,
+                        },
+                        {
+                          title: 'Training Volume',
+                          val: widgetSnapshot.weeklyVolume,
+                          sub: `${widgetSnapshot.weeklySets} sets this week`,
+                        },
+                        {
+                          title: 'Personal Records',
+                          val: `${widgetSnapshot.totalPRs} PRs`,
+                          sub: widgetSnapshot.latestPR,
+                        },
+                        {
+                          title: 'Last Workout',
+                          val: widgetSnapshot.lastWorkoutTitle,
+                          sub: widgetSnapshot.lastWorkoutMeta,
+                        },
+                      ].map((w) => {
+                        const isLightW = widgetSnapshot.widgetTheme === 'light';
+                        return (
+                          <View
+                            key={w.title}
+                            style={[
+                              styles.widgetPreviewCard,
+                              {
+                                backgroundColor: isLightW ? '#FFFFFF' : '#14171D',
+                                borderColor: isLightW ? '#E5E7EB' : '#252A34',
+                              },
+                            ]}
+                          >
+                            {widgetSnapshot.showLabels && (
+                              <Text
+                                style={{
+                                  color: widgetSnapshot.accentColor,
+                                  fontSize: 10,
+                                  fontWeight: '800',
+                                  letterSpacing: 1,
+                                }}
+                              >
+                                BULKY
+                              </Text>
+                            )}
+                            <Text
+                              style={{
+                                color: isLightW ? '#475569' : '#9BA3B0',
+                                fontSize: 12,
+                                fontWeight: '700',
+                                marginTop: 3,
+                              }}
+                            >
+                              {w.title}
+                            </Text>
+                            <Text
+                              style={{
+                                color: isLightW ? '#0F172A' : '#F5F7FA',
+                                fontSize: 18,
+                                fontWeight: '800',
+                                marginTop: 2,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {w.val}
+                            </Text>
+                            <Text
+                              style={{
+                                color: isLightW ? '#64748B' : '#6E6E73',
+                                fontSize: 11,
+                                marginTop: 3,
+                              }}
+                              numberOfLines={2}
+                            >
+                              {w.sub}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                </SafeAreaView>
+              </SafeAreaProvider>
+            </Modal>
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
@@ -1222,6 +1427,15 @@ const styles = StyleSheet.create({
   },
   stepModalCard: { borderRadius: 16, padding: 18, borderWidth: 1, gap: 12 },
   stepModalBtn: { flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
+  widgetPreviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  widgetPreviewCard: {
+    width: '48.5%',
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    minHeight: 108,
+    justifyContent: 'center',
+  },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statCard: { width: '48.5%', padding: 14, borderRadius: 14, borderWidth: 1 },
   statVal: { fontSize: 20, fontWeight: '800' },

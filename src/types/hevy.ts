@@ -142,6 +142,8 @@ export interface UserSettings {
   cloudSyncEnabled?: boolean;
   stepSyncEnabled?: boolean;
   dailyStepsGoal?: number;
+  widgetTheme?: 'auto' | 'dark' | 'light';
+  widgetShowLabels?: boolean;
 }
 
 export interface ExercisePR {

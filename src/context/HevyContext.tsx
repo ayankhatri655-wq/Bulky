@@ -20,6 +20,7 @@ import { ThemePalette, getTheme } from '../constants/theme';
 import { computeExercisePR, computeWorkoutVolumeKg, generateId } from '../utils/format';
 import { supabase } from '../lib/supabase';
 import { BulkyPayload, pullAllFromCloud, pushAllToCloud } from '../services/sync';
+import { buildWidgetSnapshot, syncAndroidWidgets } from '../services/widgetBridge';
 
 const STORAGE_KEYS = {
   WORKOUTS: '@bulky/workouts_v1',
@@ -46,6 +47,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   cloudSyncEnabled: false,
   stepSyncEnabled: false,
   dailyStepsGoal: 10000,
+  widgetTheme: 'auto',
+  widgetShowLabels: true,
 };
 
 interface HevyContextValue {
@@ -234,6 +237,20 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todaySteps = dailySteps[todayKey] ?? 0;
+
+  // Automatically sync live data to Android home-screen widgets
+  useEffect(() => {
+    if (!ready) return;
+    const snapshot = buildWidgetSnapshot({
+      settings,
+      workouts,
+      measurements,
+      exercises,
+      activeWorkout,
+      todaySteps,
+    });
+    syncAndroidWidgets(snapshot);
+  }, [ready, settings, workouts, measurements, exercises, activeWorkout, todaySteps]);
 
   const setTodaySteps = useCallback((steps: number) => {
     const key = new Date().toISOString().slice(0, 10);
