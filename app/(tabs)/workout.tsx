@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import { useHevy } from '../../src/context/HevyContext';
 import { Routine, RoutineExercise } from '../../src/types/hevy';
 import { generateId } from '../../src/utils/format';
 import { ExercisePickerModal } from '../../src/components/ExercisePickerModal';
+import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 
 export default function WorkoutScreen() {
   const {
@@ -34,6 +34,8 @@ export default function WorkoutScreen() {
   const [routineTitle, setRoutineTitle] = useState('');
   const [routineFolder, setRoutineFolder] = useState('My Routines');
   const [routineExercises, setRoutineExercises] = useState<RoutineExercise[]>([]);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [builderDialog, setBuilderDialog] = useState<DialogState | null>(null);
 
   const openNewRoutine = () => {
     setEditingRoutineId(null);
@@ -53,11 +55,14 @@ export default function WorkoutScreen() {
 
   const handleSaveRoutine = () => {
     if (!routineTitle.trim()) {
-      Alert.alert('Missing Title', 'Please enter a routine name.');
+      setBuilderDialog({ title: 'Missing Title', message: 'Please enter a routine name.' });
       return;
     }
     if (routineExercises.length === 0) {
-      Alert.alert('No Exercises', 'Add at least one exercise to save this routine.');
+      setBuilderDialog({
+        title: 'No Exercises',
+        message: 'Add at least one exercise to save this routine.',
+      });
       return;
     }
     saveRoutine({
@@ -72,10 +77,10 @@ export default function WorkoutScreen() {
 
   const handleStartRoutine = (r: Routine) => {
     if (activeWorkout) {
-      Alert.alert(
-        'Workout in Progress',
-        'Finish or discard your current workout before starting a new routine.'
-      );
+      setDialog({
+        title: 'Workout in Progress',
+        message: 'Finish or discard your current workout before starting a new routine.',
+      });
       return;
     }
     startRoutineWorkout(r);
@@ -128,10 +133,14 @@ export default function WorkoutScreen() {
               </Pressable>
               <Pressable
                 onPress={() =>
-                  Alert.alert('Delete Routine?', `Delete "${r.title}"?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: () => deleteRoutine(r.id) },
-                  ])
+                  setDialog({
+                    title: 'Delete Routine?',
+                    message: `Delete "${r.title}"?`,
+                    buttons: [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Delete', style: 'destructive', onPress: () => deleteRoutine(r.id) },
+                    ],
+                  })
                 }
                 hitSlop={10}
               >
@@ -296,9 +305,11 @@ export default function WorkoutScreen() {
               ])
             }
           />
+          <BulkyDialogModal dialog={builderDialog} onDismiss={() => setBuilderDialog(null)} />
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </ScrollView>
   );
 }

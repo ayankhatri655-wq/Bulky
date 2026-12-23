@@ -1,6 +1,5 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -20,6 +19,8 @@ import { ACCENT_THEMES } from '../../src/constants/theme';
 import { MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { AccentTheme } from '../../src/types/hevy';
 import { AuthModal } from '../../src/components/AuthModal';
+import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
+import { VolumeTrendChart } from '../../src/components/VolumeTrendChart';
 import {
   exportAllAsJson,
   exportWorkoutsAsCsv,
@@ -28,7 +29,6 @@ import {
 import {
   computeWorkoutCompletedSets,
   computeWorkoutVolumeKg,
-  convertWeight,
   formatDuration,
   formatWeight,
 } from '../../src/utils/format';
@@ -78,6 +78,9 @@ export default function ProfileScreen() {
   const [stepModalOpen, setStepModalOpen] = useState(false);
   const [stepsDraft, setStepsDraft] = useState('');
   const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>('week');
+  const [chartMode, setChartMode] = useState<'line' | 'bar'>('line');
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [settingsDialog, setSettingsDialog] = useState<DialogState | null>(null);
   const [nameDraft, setNameDraft] = useState(settings.name);
   const [usernameDraft, setUsernameDraft] = useState(settings.username);
   const [bioDraft, setBioDraft] = useState(settings.bio);
@@ -235,7 +238,10 @@ export default function ProfileScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Needed', 'Photo library access is required to set a profile photo.');
+        setDialog({
+          title: 'Permission Needed',
+          message: 'Photo library access is required to set a profile photo.',
+        });
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -248,15 +254,18 @@ export default function ProfileScreen() {
         updateSettings({ avatarUri: res.assets[0].uri });
       }
     } catch {
-      Alert.alert('Photo Error', 'Could not open photo library.');
+      setDialog({
+        title: 'Photo Error',
+        message: 'Could not open photo library.',
+      });
     }
   };
 
   const handleReset = () => {
-    Alert.alert(
-      'Reset App Data?',
-      'This will restore the default sample workouts, routines, and exercises.',
-      [
+    setSettingsDialog({
+      title: 'Reset App Data?',
+      message: 'This will restore the default sample workouts, routines, and exercises.',
+      buttons: [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Reset',
@@ -266,8 +275,8 @@ export default function ProfileScreen() {
             setSettingsOpen(false);
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const goalPct = Math.min(
@@ -373,7 +382,10 @@ export default function ProfileScreen() {
                 onPress={async () => {
                   const ok = await syncPhoneSteps();
                   if (!ok) {
-                    Alert.alert('Step Sync', 'Phone pedometer sensor is unavailable or permission was denied.');
+                    setDialog({
+                      title: 'Step Sync',
+                      message: 'Phone pedometer sensor is unavailable or permission was denied.',
+                    });
                   }
                 }}
                 style={[styles.stepMiniBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}
@@ -410,10 +422,30 @@ export default function ProfileScreen() {
       {/* Volume & Activity Tracker (This Week / This Month / 3M / 6M / 1Y) */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.cardHeader}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Training Volume</Text>
-          <Text style={[styles.cardSub, { color: theme.textMuted }]}>
-            {stats.periodWorkoutsCount} workouts · {formatDuration(stats.periodDuration)}
-          </Text>
+          <View>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>Training Volume</Text>
+            <Text style={[styles.cardSub, { color: theme.textMuted }]}>
+              {stats.periodWorkoutsCount} workouts · {formatDuration(stats.periodDuration)}
+            </Text>
+          </View>
+          <View style={[styles.chartToggle, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+            {(['line', 'bar'] as const).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setChartMode(m)}
+                style={[
+                  styles.chartToggleBtn,
+                  chartMode === m && { backgroundColor: theme.primary },
+                ]}
+              >
+                <Ionicons
+                  name={m === 'line' ? 'trending-up' : 'bar-chart'}
+                  size={14}
+                  color={chartMode === m ? '#FFF' : theme.textSecondary}
+                />
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periodRow}>
@@ -443,29 +475,23 @@ export default function ProfileScreen() {
           {formatWeight(stats.periodVolumeKg, settings.weightUnit)} total volume
         </Text>
 
-        <View style={styles.chartRow}>
-          {stats.periodBars.map((d) => {
-            const pct = Math.max(6, Math.round((d.vol / stats.maxVol) * 100));
-            return (
-              <View key={d.key} style={styles.barCol}>
-                <Text style={[styles.barVal, { color: theme.textMuted }]} numberOfLines={1}>
-                  {d.vol > 0 ? Math.round(convertWeight(d.vol, settings.weightUnit)) : ''}
-                </Text>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        height: `${pct}%`,
-                        backgroundColor: d.vol > 0 ? theme.primary : theme.surfaceHighlight,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.barLabel, { color: theme.textSecondary }]}>{d.label}</Text>
-              </View>
-            );
-          })}
+        <VolumeTrendChart bars={stats.periodBars} maxVol={stats.maxVol} mode={chartMode} />
+
+        {/* Smart Training Suggestion */}
+        <View style={[styles.suggestionBox, { backgroundColor: theme.primarySoft, borderColor: theme.border }]}>
+          <Ionicons name="sparkles" size={16} color={theme.primary} />
+          <Text style={[styles.suggestionText, { color: theme.text }]}>
+            {stats.periodWorkoutsCount === 0
+              ? 'No workouts logged in this period yet — start a quick Push, Pull, or Calisthenics session to build momentum.'
+              : stats.weeklyWorkouts >= settings.weeklyGoalWorkouts
+              ? 'Weekly goal hit! Focus on progressive overload (+2.5% weight or +1 rep) and quality recovery.'
+              : `You’ve logged ${stats.periodWorkoutsCount} session${
+                  stats.periodWorkoutsCount === 1 ? '' : 's'
+                } (${formatWeight(
+                  stats.periodVolumeKg,
+                  settings.weightUnit
+                )}). Aim for 1 more workout this week to stay on track.`}
+          </Text>
         </View>
       </View>
 
@@ -731,10 +757,11 @@ export default function ProfileScreen() {
                       if (val) {
                         const ok = await syncPhoneSteps();
                         if (!ok) {
-                          Alert.alert(
-                            'Step Permission / Sensor',
-                            'Could not read phone step sensor. You can still log steps manually.'
-                          );
+                          setSettingsDialog({
+                            title: 'Step Permission / Sensor',
+                            message:
+                              'Could not read phone step sensor. You can still log steps manually.',
+                          });
                         }
                       }
                     }}
@@ -765,6 +792,27 @@ export default function ProfileScreen() {
                     })}
                   </View>
                 </View>
+
+                <Pressable
+                  onPress={() =>
+                    setSettingsDialog({
+                      title: 'Reset Today’s Steps?',
+                      message: `Reset today’s recorded steps (${todaySteps.toLocaleString()}) back to 0?`,
+                      buttons: [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          style: 'destructive',
+                          onPress: () => setTodaySteps(0),
+                        },
+                      ],
+                    })
+                  }
+                  style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                >
+                  <Text style={[styles.settingLabel, { color: theme.danger }]}>Reset Today’s Steps</Text>
+                  <Ionicons name="refresh-outline" size={18} color={theme.danger} />
+                </Pressable>
               </View>
 
               <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>CLOUD SYNC & ACCOUNT</Text>
@@ -837,7 +885,9 @@ export default function ProfileScreen() {
                       measurements,
                       progressPhotos,
                       pinnedNotes,
-                    }).catch(() => Alert.alert('Export Error', 'Could not export JSON backup.'))
+                    }).catch(() =>
+                      setSettingsDialog({ title: 'Export Error', message: 'Could not export JSON backup.' })
+                    )
                   }
                   style={styles.settingRow}
                 >
@@ -848,7 +898,7 @@ export default function ProfileScreen() {
                 <Pressable
                   onPress={() =>
                     exportWorkoutsAsCsv(workouts, exercises).catch(() =>
-                      Alert.alert('Export Error', 'Could not export CSV.')
+                      setSettingsDialog({ title: 'Export Error', message: 'Could not export CSV.' })
                     )
                   }
                   style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
@@ -863,9 +913,15 @@ export default function ProfileScreen() {
                       const data = await pickAndParseImportJson();
                       if (!data) return;
                       importBackupData(data);
-                      Alert.alert('Import Complete', 'Your Bulky backup has been restored.');
+                      setSettingsDialog({
+                        title: 'Import Complete',
+                        message: 'Your Bulky backup has been restored.',
+                      });
                     } catch {
-                      Alert.alert('Import Failed', 'Selected file is not a valid Bulky JSON backup.');
+                      setSettingsDialog({
+                        title: 'Import Failed',
+                        message: 'Selected file is not a valid Bulky JSON backup.',
+                      });
                     }
                   }}
                   style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
@@ -882,11 +938,13 @@ export default function ProfileScreen() {
                 <Text style={[styles.resetText, { color: theme.danger }]}>Reset Sample Data</Text>
               </Pressable>
             </ScrollView>
+            <BulkyDialogModal dialog={settingsDialog} onDismiss={() => setSettingsDialog(null)} />
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
 
       <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
 
       {/* Edit Today Steps Modal */}
       <Modal
@@ -1004,12 +1062,23 @@ const styles = StyleSheet.create({
   periodRow: { gap: 6 },
   periodChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1 },
   periodTotalText: { fontSize: 13, fontWeight: '800' },
-  chartRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 130, paddingTop: 10 },
-  barCol: { flex: 1, alignItems: 'center', height: '100%' },
-  barVal: { fontSize: 10, fontWeight: '600', height: 14 },
-  barTrack: { flex: 1, width: 18, justifyContent: 'flex-end', marginVertical: 4 },
-  barFill: { width: '100%', borderRadius: 6 },
-  barLabel: { fontSize: 12, fontWeight: '700' },
+  chartToggle: {
+    flexDirection: 'row',
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 2,
+    gap: 2,
+  },
+  chartToggleBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6 },
+  suggestionBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 11,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  suggestionText: { flex: 1, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
   muscleRow: { flexDirection: 'row', justifyContent: 'space-between' },
   muscleLabel: { fontSize: 13, fontWeight: '600' },
   muscleCount: { fontSize: 13, fontWeight: '700' },

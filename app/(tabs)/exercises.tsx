@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import { useHevy } from '../../src/context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
 import { CalisthenicsLevel, Equipment, Exercise, MuscleGroup } from '../../src/types/hevy';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
+import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 
 const MUSCLE_OPTIONS: MuscleGroup[] = [
   'chest',
@@ -75,6 +75,7 @@ export default function ExercisesScreen() {
   const [newName, setNewName] = useState('');
   const [newMuscle, setNewMuscle] = useState<MuscleGroup>('chest');
   const [newEquipment, setNewEquipment] = useState<Equipment>('barbell');
+  const [dialog, setDialog] = useState<DialogState | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -91,7 +92,7 @@ export default function ExercisesScreen() {
 
   const handleCreate = () => {
     if (!newName.trim()) {
-      Alert.alert('Missing Name', 'Please enter an exercise name.');
+      setDialog({ title: 'Missing Name', message: 'Please enter an exercise name.' });
       return;
     }
     addCustomExercise({
@@ -362,6 +363,7 @@ export default function ExercisesScreen() {
               })}
             </View>
           </ScrollView>
+          <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>

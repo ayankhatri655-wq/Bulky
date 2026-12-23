@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -14,6 +13,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { BulkyDialogModal, DialogState } from './BulkyDialogModal';
 
 interface Props {
   visible: boolean;
@@ -28,19 +28,21 @@ export function AuthModal({ visible, onClose }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
 
   const handleSubmit = async () => {
     if (!supabase || !isSupabaseConfigured) {
-      Alert.alert(
-        'Supabase Not Configured',
-        'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in your environment to enable Cloud Sync.'
-      );
+      setDialog({
+        title: 'Supabase Not Configured',
+        message:
+          'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in your environment to enable Cloud Sync.',
+      });
       return;
     }
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      Alert.alert('Missing Email', 'Please enter your email address.');
+      setDialog({ title: 'Missing Email', message: 'Please enter your email address.' });
       return;
     }
 
@@ -49,19 +51,28 @@ export function AuthModal({ visible, onClose }: Props) {
       if (mode === 'forgot') {
         const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
         if (error) throw error;
-        Alert.alert('Check Your Email', 'Password reset instructions have been sent.');
+        setDialog({
+          title: 'Check Your Email',
+          message: 'Password reset instructions have been sent.',
+        });
         setMode('login');
       } else if (mode === 'signup') {
         if (password.length < 6) {
-          Alert.alert('Weak Password', 'Password must be at least 6 characters.');
+          setDialog({
+            title: 'Weak Password',
+            message: 'Password must be at least 6 characters.',
+          });
           setLoading(false);
           return;
         }
         const { error } = await supabase.auth.signUp({ email: cleanEmail, password });
         if (error) throw error;
-        Alert.alert('Account Created', 'You are signed in! Syncing your local data to the cloud.');
+        setDialog({
+          title: 'Account Created',
+          message: 'You are signed in! Syncing your local data to the cloud.',
+          buttons: [{ text: 'OK', onPress: () => onClose() }],
+        });
         await syncNow();
-        onClose();
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (error) throw error;
@@ -70,7 +81,7 @@ export function AuthModal({ visible, onClose }: Props) {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      Alert.alert('Auth Error', msg);
+      setDialog({ title: 'Auth Error', message: msg });
     } finally {
       setLoading(false);
     }
@@ -162,6 +173,7 @@ export function AuthModal({ visible, onClose }: Props) {
               )}
             </View>
           </ScrollView>
+          <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>

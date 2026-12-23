@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   Modal,
@@ -14,6 +13,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { formatBandLabels } from '../../src/constants/bands';
+import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 import { Workout } from '../../src/types/hevy';
 import {
   computeWorkoutCompletedSets,
@@ -30,19 +30,24 @@ export default function HomeScreen() {
   const { theme, settings, workouts, activeWorkout, getExerciseById, deleteWorkout, startEmptyWorkout, startRoutineWorkout } = useHevy();
   const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
 
   const handleDelete = (id: string) => {
-    Alert.alert('Delete Workout?', 'This will permanently remove this workout from history.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteWorkout(id);
-          setSelectedWorkout(null);
+    setDialog({
+      title: 'Delete Workout?',
+      message: 'This will permanently remove this workout from history.',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteWorkout(id);
+            setSelectedWorkout(null);
+          },
         },
-      },
-    ]);
+      ],
+    });
   };
 
   return (
@@ -63,6 +68,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
         }
         renderItem={({ item }) => {
@@ -87,6 +93,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 {prs > 0 && (
                   <View style={[styles.prBadge, { backgroundColor: theme.warningSoft }]}>
@@ -98,6 +105,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 )}
                 {/* Fullscreen Photo Preview */}
@@ -106,6 +114,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
 
               {item.notes ? (
@@ -134,6 +143,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Volume</Text>
@@ -146,6 +156,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 <View style={styles.metric}>
                   <Text style={[styles.metricLabel, { color: theme.textMuted }]}>Sets</Text>
@@ -156,6 +167,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 {/* Fullscreen Photo Preview */}
       <Modal visible={!!previewPhoto} transparent animationType="fade" onRequestClose={() => setPreviewPhoto(null)}>
@@ -163,6 +175,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
 
               <View style={styles.exSummaryList}>
@@ -185,6 +198,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
             </Pressable>
           );
@@ -208,6 +222,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
         }
       />
@@ -238,6 +253,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
 
             <ScrollView contentContainerStyle={styles.modalScroll}>
@@ -248,7 +264,10 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => {
                   if (activeWorkout) {
-                    Alert.alert('Workout in Progress', 'Finish or discard your active workout first.');
+                    setDialog({
+                      title: 'Workout in Progress',
+                      message: 'Finish or discard your active workout first.',
+                    });
                     return;
                   }
                   startRoutineWorkout({
@@ -317,6 +336,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                           )}
                           {/* Fullscreen Photo Preview */}
@@ -325,6 +345,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                       );
                     })}
@@ -334,6 +355,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
                 );
               })}
@@ -348,6 +370,7 @@ export default function HomeScreen() {
           {previewPhoto && <Image source={{ uri: previewPhoto }} style={styles.fullPhoto} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
   );
 }

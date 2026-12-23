@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -15,6 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { convertWeight, formatWeight, toKg } from '../../src/utils/format';
+import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 
 type BodySubTab = 'measurements' | 'photos';
 
@@ -48,6 +48,8 @@ export default function BodyScreen() {
   const [beforeId, setBeforeId] = useState<string | null>(null);
   const [afterId, setAfterId] = useState<string | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [measDialog, setMeasDialog] = useState<DialogState | null>(null);
 
   const weightChart = useMemo(() => {
     const withWeight = measurements
@@ -101,7 +103,10 @@ export default function BodyScreen() {
       armsCm === null &&
       thighsCm === null
     ) {
-      Alert.alert('Empty Entry', 'Enter at least one measurement or bodyweight.');
+      setMeasDialog({
+        title: 'Empty Entry',
+        message: 'Enter at least one measurement or bodyweight.',
+      });
       return;
     }
 
@@ -133,7 +138,10 @@ export default function BodyScreen() {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Permission Needed', 'Camera access is required to take a progress photo.');
+          setDialog({
+            title: 'Permission Needed',
+            message: 'Camera access is required to take a progress photo.',
+          });
           return;
         }
         const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -148,7 +156,10 @@ export default function BodyScreen() {
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Permission Needed', 'Photo library access is required.');
+          setDialog({
+            title: 'Permission Needed',
+            message: 'Photo library access is required.',
+          });
           return;
         }
         const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -162,13 +173,19 @@ export default function BodyScreen() {
         }
       }
     } catch {
-      Alert.alert('Photo Error', 'Could not access camera or photo library.');
+      setDialog({
+        title: 'Photo Error',
+        message: 'Could not access camera or photo library.',
+      });
     }
   };
 
   const openCompare = () => {
     if (progressPhotos.length < 2) {
-      Alert.alert('Need 2+ Photos', 'Add at least two progress photos to compare Before & After.');
+      setDialog({
+        title: 'Need 2+ Photos',
+        message: 'Add at least two progress photos to compare Before & After.',
+      });
       return;
     }
     setBeforeId(progressPhotos[progressPhotos.length - 1].id);
@@ -386,10 +403,18 @@ export default function BodyScreen() {
                         key={p.id}
                         onPress={() => setPreviewUri(p.uri)}
                         onLongPress={() =>
-                          Alert.alert('Delete Photo?', 'Remove this progress photo?', [
-                            { text: 'Cancel', style: 'cancel' },
-                            { text: 'Delete', style: 'destructive', onPress: () => deleteProgressPhoto(p.id) },
-                          ])
+                          setDialog({
+                            title: 'Delete Photo?',
+                            message: 'Remove this progress photo?',
+                            buttons: [
+                              { text: 'Cancel', style: 'cancel' },
+                              {
+                                text: 'Delete',
+                                style: 'destructive',
+                                onPress: () => deleteProgressPhoto(p.id),
+                              },
+                            ],
+                          })
                         }
                         style={[styles.photoTile, { backgroundColor: theme.surface, borderColor: theme.border }]}
                       >
@@ -458,6 +483,7 @@ export default function BodyScreen() {
                 style={[styles.notesField, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]}
               />
             </ScrollView>
+            <BulkyDialogModal dialog={measDialog} onDismiss={() => setMeasDialog(null)} />
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
@@ -533,6 +559,7 @@ export default function BodyScreen() {
           {previewUri && <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="contain" />}
         </Pressable>
       </Modal>
+      <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
     </View>
   );
 }

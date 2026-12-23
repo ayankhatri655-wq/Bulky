@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -31,6 +30,7 @@ import {
 import { ExercisePickerModal } from './ExercisePickerModal';
 import { BandPickerModal } from './BandPickerModal';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
+import { BulkyDialogModal, DialogState } from './BulkyDialogModal';
 
 interface Props {
   visible: boolean;
@@ -69,6 +69,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
   const [bandTarget, setBandTarget] = useState<{
     workoutExerciseId: string;
     setId: string;
@@ -94,11 +95,10 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
 
   const handleFinish = () => {
     if (completedSets === 0) {
-      Alert.alert(
-        'No Completed Sets',
-        'Mark at least one set as completed (✓) before finishing, or discard this workout.',
-        [{ text: 'OK' }]
-      );
+      setDialog({
+        title: 'No Completed Sets',
+        message: 'Mark at least one set as completed (✓) before finishing, or discard this workout.',
+      });
       return;
     }
     const saved = finishActiveWorkout();
@@ -114,7 +114,10 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Permission Needed', 'Camera access is required to take a workout photo.');
+          setDialog({
+            title: 'Permission Needed',
+            message: 'Camera access is required to take a workout photo.',
+          });
           return;
         }
         const res = await ImagePicker.launchCameraAsync({
@@ -127,7 +130,10 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Permission Needed', 'Photo library access is required to attach a photo.');
+          setDialog({
+            title: 'Permission Needed',
+            message: 'Photo library access is required to attach a photo.',
+          });
           return;
         }
         const res = await ImagePicker.launchImageLibraryAsync({
@@ -139,7 +145,10 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
         }
       }
     } catch {
-      Alert.alert('Photo Error', 'Could not open camera or photo library.');
+      setDialog({
+        title: 'Photo Error',
+        message: 'Could not open camera or photo library.',
+      });
     }
   };
 
@@ -528,6 +537,7 @@ export function ActiveWorkoutModal({ visible, onMinimize, onFinished }: Props) {
           exercise={detailExercise}
           onClose={() => setDetailExercise(null)}
         />
+        <BulkyDialogModal dialog={dialog} onDismiss={() => setDialog(null)} />
 
         {/* Custom Dark Discard Workout Modal */}
         <Modal
