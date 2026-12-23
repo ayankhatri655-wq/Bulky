@@ -129,6 +129,26 @@ export interface Routine {
   updatedAt: string;
 }
 
+export type WidgetTypeId =
+  | 'daily_activity'
+  | 'quick_start'
+  | 'workout_timer'
+  | 'streak'
+  | 'set_tracker'
+  | 'weekly_goal'
+  | 'muscle_recovery'
+  | 'prs'
+  | 'weight'
+  | 'workout_schedule'
+  | 'volume'
+  | 'last_workout';
+
+export interface WidgetInstanceOverride {
+  theme?: 'auto' | 'dark' | 'light';
+  accentColor?: string;
+  showLabels?: boolean;
+}
+
 export interface UserSettings {
   name: string;
   username: string;
@@ -143,7 +163,9 @@ export interface UserSettings {
   stepSyncEnabled?: boolean;
   dailyStepsGoal?: number;
   widgetTheme?: 'auto' | 'dark' | 'light';
+  widgetAccentColor?: string;
   widgetShowLabels?: boolean;
+  widgetOverrides?: Partial<Record<WidgetTypeId, WidgetInstanceOverride>>;
 }
 
 export interface ExercisePR {

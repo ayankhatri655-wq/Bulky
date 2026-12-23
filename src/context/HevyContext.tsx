@@ -244,13 +244,14 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     const snapshot = buildWidgetSnapshot({
       settings,
       workouts,
+      routines,
       measurements,
       exercises,
       activeWorkout,
       todaySteps,
     });
     syncAndroidWidgets(snapshot);
-  }, [ready, settings, workouts, measurements, exercises, activeWorkout, todaySteps]);
+  }, [ready, settings, workouts, routines, measurements, exercises, activeWorkout, todaySteps]);
 
   const setTodaySteps = useCallback((steps: number) => {
     const key = new Date().toISOString().slice(0, 10);

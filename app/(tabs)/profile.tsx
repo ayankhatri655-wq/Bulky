@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { ACCENT_THEMES } from '../../src/constants/theme';
 import { MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
-import { AccentTheme } from '../../src/types/hevy';
+import { AccentTheme, WidgetTypeId } from '../../src/types/hevy';
 import { AuthModal } from '../../src/components/AuthModal';
 import { BulkyDialogModal, DialogState } from '../../src/components/BulkyDialogModal';
 import { VolumeTrendChart, VolumeBarItem } from '../../src/components/VolumeTrendChart';
@@ -40,6 +40,15 @@ import {
 const REST_PRESETS = [60, 90, 120, 180];
 const GOAL_PRESETS = [2, 3, 4, 5, 6, 7];
 const STEP_GOAL_PRESETS = [6000, 8000, 10000, 12000];
+const WIDGET_COLOR_SWATCHES = [
+  { label: 'Default', hex: '' },
+  { label: 'Blue', hex: '#3B82F6' },
+  { label: 'Emerald', hex: '#10B981' },
+  { label: 'Crimson', hex: '#EF4444' },
+  { label: 'Amber', hex: '#F59E0B' },
+  { label: 'Violet', hex: '#8B5CF6' },
+  { label: 'Cyan', hex: '#06B6D4' },
+];
 
 type StatsPeriod = 'week' | 'month' | '3m' | '6m' | '1y';
 
@@ -86,6 +95,7 @@ export default function ProfileScreen() {
   const [selectedPeriodBar, setSelectedPeriodBar] = useState<VolumeBarItem | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [widgetsPreviewOpen, setWidgetsPreviewOpen] = useState(false);
+  const [selectedWidgetId, setSelectedWidgetId] = useState<WidgetTypeId | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [settingsDialog, setSettingsDialog] = useState<DialogState | null>(null);
 
@@ -94,12 +104,13 @@ export default function ProfileScreen() {
       buildWidgetSnapshot({
         settings,
         workouts,
+        routines,
         measurements,
         exercises,
         activeWorkout: null,
         todaySteps,
       }),
-    [settings, workouts, measurements, exercises, todaySteps]
+    [settings, workouts, routines, measurements, exercises, todaySteps]
   );
   const [nameDraft, setNameDraft] = useState(settings.name);
   const [usernameDraft, setUsernameDraft] = useState(settings.username);
@@ -902,6 +913,38 @@ export default function ProfileScreen() {
                   </View>
                 </View>
 
+                <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'column', alignItems: 'flex-start', gap: 10 }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Widget Accent Color</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {WIDGET_COLOR_SWATCHES.map((sw) => {
+                      const active = (settings.widgetAccentColor ?? '') === sw.hex;
+                      const dotColor = sw.hex || theme.primary;
+                      return (
+                        <Pressable
+                          key={sw.label}
+                          onPress={() => updateSettings({ widgetAccentColor: sw.hex || undefined })}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 9,
+                            borderWidth: 1,
+                            borderColor: active ? dotColor : theme.border,
+                            backgroundColor: active ? theme.surfaceElevated : theme.surface,
+                          }}
+                        >
+                          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dotColor }} />
+                          <Text style={{ color: active ? theme.text : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                            {sw.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
                 <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                   <Text style={[styles.settingLabel, { color: theme.text }]}>Show Bulky Badge</Text>
                   <Switch
@@ -916,7 +959,7 @@ export default function ProfileScreen() {
                   onPress={() => setWidgetsPreviewOpen(true)}
                   style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
                 >
-                  <Text style={[styles.settingLabel, { color: theme.primary }]}>Preview All 8 Widgets</Text>
+                  <Text style={[styles.settingLabel, { color: theme.primary }]}>Preview & Customize All 12 Widgets</Text>
                   <Ionicons name="apps-outline" size={18} color={theme.primary} />
                 </Pressable>
 
@@ -1082,68 +1125,108 @@ export default function ProfileScreen() {
 
                   <ScrollView contentContainerStyle={styles.modalScroll}>
                     <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 19 }}>
-                      Long-press your Android home screen → Widgets → Bulky to add any of these 8 live widgets:
+                      Long-press your Android home screen → Widgets → Bulky to add any of these 12 resizable widgets (1×1 to 4×4). Tap any widget below to customize its independent theme & color:
                     </Text>
 
                     <View style={styles.widgetPreviewGrid}>
-                      {[
-                        {
-                          title: 'Daily Activity',
-                          val: `${widgetSnapshot.todaySteps.toLocaleString()} steps`,
-                          sub: `~${widgetSnapshot.todayKcal} kcal · Goal ${widgetSnapshot.dailyStepsGoal.toLocaleString()}`,
-                        },
-                        {
-                          title: 'Quick Start',
-                          val: 'Start Workout',
-                          sub: '1-tap workout launcher',
-                        },
-                        {
-                          title: 'Workout Streak',
-                          val: `${widgetSnapshot.currentStreak} days`,
-                          sub: `Best: ${widgetSnapshot.bestStreak} days`,
-                        },
-                        {
-                          title: 'Weekly Goal',
-                          val: `${widgetSnapshot.weeklyWorkouts} / ${widgetSnapshot.weeklyGoal}`,
-                          sub: 'Workouts this week',
-                        },
-                        {
-                          title: 'Weight Tracker',
-                          val: widgetSnapshot.latestWeight,
-                          sub: widgetSnapshot.weightDelta,
-                        },
-                        {
-                          title: 'Training Volume',
-                          val: widgetSnapshot.weeklyVolume,
-                          sub: `${widgetSnapshot.weeklySets} sets this week`,
-                        },
-                        {
-                          title: 'Personal Records',
-                          val: `${widgetSnapshot.totalPRs} PRs`,
-                          sub: widgetSnapshot.latestPR,
-                        },
-                        {
-                          title: 'Last Workout',
-                          val: widgetSnapshot.lastWorkoutTitle,
-                          sub: widgetSnapshot.lastWorkoutMeta,
-                        },
-                      ].map((w) => {
-                        const isLightW = widgetSnapshot.widgetTheme === 'light';
+                      {(
+                        [
+                          {
+                            id: 'daily_activity',
+                            title: 'Daily Activity',
+                            val: `${widgetSnapshot.todaySteps.toLocaleString()} steps`,
+                            sub: `~${widgetSnapshot.todayKcal} kcal · ${widgetSnapshot.todayActiveMin}m active`,
+                          },
+                          {
+                            id: 'quick_start',
+                            title: 'Quick Start',
+                            val: widgetSnapshot.activeWorkoutTitle || 'Start Workout',
+                            sub: `Routine: ${widgetSnapshot.topRoutineName}`,
+                          },
+                          {
+                            id: 'workout_timer',
+                            title: 'Workout Timer',
+                            val: widgetSnapshot.activeElapsedFormatted,
+                            sub: widgetSnapshot.activeWorkoutTitle ? 'Active session' : 'Last session duration',
+                          },
+                          {
+                            id: 'streak',
+                            title: 'Workout Streak',
+                            val: `${widgetSnapshot.currentStreak} days`,
+                            sub: `Best: ${widgetSnapshot.bestStreak}d · ${widgetSnapshot.weekActiveDays}/7 wk`,
+                          },
+                          {
+                            id: 'set_tracker',
+                            title: 'Set Tracker',
+                            val: widgetSnapshot.setTrackerPrimary,
+                            sub: widgetSnapshot.setTrackerSub,
+                          },
+                          {
+                            id: 'weekly_goal',
+                            title: 'Weekly Statistics',
+                            val: `${widgetSnapshot.weeklyWorkouts} / ${widgetSnapshot.weeklyGoal}`,
+                            sub: `${widgetSnapshot.weeklyDuration} · ~${widgetSnapshot.weeklyCalories} kcal`,
+                          },
+                          {
+                            id: 'muscle_recovery',
+                            title: 'Muscle Recovery',
+                            val: widgetSnapshot.recoveryHeadline,
+                            sub: widgetSnapshot.recoveryDetail,
+                          },
+                          {
+                            id: 'prs',
+                            title: 'Personal Records',
+                            val: `${widgetSnapshot.totalPRs} PRs`,
+                            sub: widgetSnapshot.latestPR,
+                          },
+                          {
+                            id: 'weight',
+                            title: 'Weight Tracker',
+                            val: widgetSnapshot.latestWeight,
+                            sub: widgetSnapshot.weightDelta,
+                          },
+                          {
+                            id: 'workout_schedule',
+                            title: 'Workout Schedule',
+                            val: widgetSnapshot.scheduleToday,
+                            sub: widgetSnapshot.scheduleUpcoming,
+                          },
+                          {
+                            id: 'volume',
+                            title: 'Training Volume',
+                            val: widgetSnapshot.weeklyVolume,
+                            sub: `${widgetSnapshot.weeklySets} sets this week`,
+                          },
+                          {
+                            id: 'last_workout',
+                            title: 'Last Workout',
+                            val: widgetSnapshot.lastWorkoutTitle,
+                            sub: widgetSnapshot.lastWorkoutMeta,
+                          },
+                        ] as const
+                      ).map((w) => {
+                        const ov = widgetSnapshot.overrides[w.id];
+                        const isLightW = (ov?.widgetTheme ?? widgetSnapshot.widgetTheme) === 'light';
+                        const badgeColor = ov?.accentColor ?? widgetSnapshot.accentColor;
+                        const showBadge = ov?.showLabels ?? widgetSnapshot.showLabels;
+                        const isSelected = selectedWidgetId === w.id;
                         return (
-                          <View
-                            key={w.title}
+                          <Pressable
+                            key={w.id}
+                            onPress={() => setSelectedWidgetId(isSelected ? null : w.id)}
                             style={[
                               styles.widgetPreviewCard,
                               {
                                 backgroundColor: isLightW ? '#FFFFFF' : '#14171D',
-                                borderColor: isLightW ? '#E5E7EB' : '#252A34',
+                                borderColor: isSelected ? badgeColor : isLightW ? '#E5E7EB' : '#252A34',
+                                borderWidth: isSelected ? 2 : 1,
                               },
                             ]}
                           >
-                            {widgetSnapshot.showLabels && (
+                            {showBadge && (
                               <Text
                                 style={{
-                                  color: widgetSnapshot.accentColor,
+                                  color: badgeColor,
                                   fontSize: 10,
                                   fontWeight: '800',
                                   letterSpacing: 1,
@@ -1183,10 +1266,129 @@ export default function ProfileScreen() {
                             >
                               {w.sub}
                             </Text>
-                          </View>
+                          </Pressable>
                         );
                       })}
                     </View>
+
+                    {selectedWidgetId && (
+                      <View
+                        style={[
+                          styles.card,
+                          {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.border,
+                            marginTop: 14,
+                            padding: 14,
+                            gap: 12,
+                          },
+                        ]}
+                      >
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text style={{ color: theme.text, fontWeight: '800', fontSize: 14 }}>
+                            Customize: {selectedWidgetId.replace(/_/g, ' ').toUpperCase()}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              const next = { ...(settings.widgetOverrides ?? {}) };
+                              delete next[selectedWidgetId];
+                              updateSettings({ widgetOverrides: next });
+                            }}
+                          >
+                            <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Reset</Text>
+                          </Pressable>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ color: theme.textSecondary, fontSize: 13 }}>Theme</Text>
+                          <View style={styles.segRow}>
+                            {(['auto', 'dark', 'light'] as const).map((wt) => {
+                              const curOv = settings.widgetOverrides?.[selectedWidgetId];
+                              const active = (curOv?.theme ?? 'auto') === wt;
+                              return (
+                                <Pressable
+                                  key={wt}
+                                  onPress={() =>
+                                    updateSettings({
+                                      widgetOverrides: {
+                                        ...(settings.widgetOverrides ?? {}),
+                                        [selectedWidgetId]: { ...curOv, theme: wt },
+                                      },
+                                    })
+                                  }
+                                  style={[
+                                    styles.segBtn,
+                                    { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                                  ]}
+                                >
+                                  <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 11 }}>
+                                    {wt === 'auto' ? 'Global' : wt.charAt(0).toUpperCase() + wt.slice(1)}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                          {WIDGET_COLOR_SWATCHES.map((sw) => {
+                            const curOv = settings.widgetOverrides?.[selectedWidgetId];
+                            const active = (curOv?.accentColor ?? '') === sw.hex;
+                            const dotColor = sw.hex || theme.primary;
+                            return (
+                              <Pressable
+                                key={sw.label}
+                                onPress={() =>
+                                  updateSettings({
+                                    widgetOverrides: {
+                                      ...(settings.widgetOverrides ?? {}),
+                                      [selectedWidgetId]: { ...curOv, accentColor: sw.hex || undefined },
+                                    },
+                                  })
+                                }
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 5,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: active ? dotColor : theme.border,
+                                }}
+                              >
+                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dotColor }} />
+                                <Text style={{ color: active ? theme.text : theme.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                                  {sw.label}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ color: theme.textSecondary, fontSize: 13 }}>Show Bulky Badge</Text>
+                          <Switch
+                            value={settings.widgetOverrides?.[selectedWidgetId]?.showLabels ?? (settings.widgetShowLabels !== false)}
+                            onValueChange={(val) => {
+                              const curOv = settings.widgetOverrides?.[selectedWidgetId];
+                              updateSettings({
+                                widgetOverrides: {
+                                  ...(settings.widgetOverrides ?? {}),
+                                  [selectedWidgetId]: { ...curOv, showLabels: val },
+                                },
+                              });
+                            }}
+                            trackColor={{ false: theme.surfaceHighlight, true: theme.primarySoft }}
+                            thumbColor={
+                              (settings.widgetOverrides?.[selectedWidgetId]?.showLabels ?? (settings.widgetShowLabels !== false))
+                                ? theme.primary
+                                : theme.textMuted
+                            }
+                          />
+                        </View>
+                      </View>
+                    )}
                   </ScrollView>
                 </SafeAreaView>
               </SafeAreaProvider>
