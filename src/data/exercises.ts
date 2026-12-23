@@ -1,5 +1,6 @@
 import { Equipment, Exercise, MuscleGroup, Routine, Workout } from '../types/hevy';
 import { BAND_EXERCISES, BAND_ROUTINES } from './bandExercises';
+import { CALISTHENICS_EXERCISES, CALISTHENICS_ROUTINES } from './calisthenicsExercises';
 
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   chest: 'Chest',
@@ -31,7 +32,7 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   plate: 'Plate',
   resistance_band: 'Resistance Band',
   suspension: 'Suspension',
-  none: 'Bodyweight',
+  none: 'Calisthenics',
   other: 'Other',
 };
 
@@ -514,10 +515,12 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     instructions: ['Maintain an upright posture and steady breathing cadence.'],
   },
   ...BAND_EXERCISES,
+  ...CALISTHENICS_EXERCISES,
 ];
 
 export const DEFAULT_ROUTINES: Routine[] = [
   ...BAND_ROUTINES,
+  ...CALISTHENICS_ROUTINES,
   {
     id: 'routine-push',
     title: 'Push Day (Chest, Shoulders, Triceps)',

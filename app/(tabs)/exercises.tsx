@@ -174,7 +174,7 @@ export default function ExercisesScreen() {
               { key: 'barbell', label: 'Barbell' },
               { key: 'dumbbell', label: 'Dumbbell' },
               { key: 'machine', label: 'Machine' },
-              { key: 'none', label: 'Bodyweight' },
+              { key: 'none', label: 'Calisthenics' },
             ] as const
           ).map((eq) => {
             const active = equipmentFilter === eq.key;

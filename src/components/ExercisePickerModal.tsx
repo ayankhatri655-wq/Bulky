@@ -42,7 +42,7 @@ const EQUIPMENT_FILTERS: Array<{ key: Equipment | 'all'; label: string }> = [
   { key: 'barbell', label: 'Barbell' },
   { key: 'dumbbell', label: 'Dumbbell' },
   { key: 'machine', label: 'Machine' },
-  { key: 'none', label: 'Bodyweight' },
+  { key: 'none', label: 'Calisthenics' },
   { key: 'kettlebell', label: 'Kettlebell' },
 ];
 
