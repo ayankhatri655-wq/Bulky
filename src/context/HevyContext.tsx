@@ -147,9 +147,14 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
         }
         if (eRaw) {
           const savedExercises: Exercise[] = JSON.parse(eRaw);
+          const defaultMap = new Map(DEFAULT_EXERCISES.map((e) => [e.id, e]));
+          const enriched = savedExercises.map((e) => {
+            const def = defaultMap.get(e.id);
+            return def?.calisthenicsLevel ? { ...e, calisthenicsLevel: def.calisthenicsLevel } : e;
+          });
           const savedIds = new Set(savedExercises.map((e) => e.id));
           const missingDefaults = DEFAULT_EXERCISES.filter((e) => !savedIds.has(e.id));
-          setExercises([...savedExercises, ...missingDefaults]);
+          setExercises([...enriched, ...missingDefaults]);
         }
         if (aRaw) setActiveWorkout(JSON.parse(aRaw));
         if (sRaw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(sRaw) });

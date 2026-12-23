@@ -13,7 +13,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../data/exercises';
-import { Equipment, Exercise, MuscleGroup } from '../types/hevy';
+import { CalisthenicsLevel, Equipment, Exercise, MuscleGroup } from '../types/hevy';
 
 interface Props {
   visible: boolean;
@@ -51,16 +51,20 @@ export function ExercisePickerModal({ visible, onClose, onSelect }: Props) {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | 'all'>('all');
   const [equipment, setEquipment] = useState<Equipment | 'all'>('all');
+  const [calLevel, setCalLevel] = useState<CalisthenicsLevel | 'all'>('all');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return exercises.filter((ex) => {
       if (muscle !== 'all' && ex.primaryMuscle !== muscle) return false;
       if (equipment !== 'all' && ex.equipment !== equipment) return false;
+      if (equipment === 'none' && calLevel !== 'all' && ex.calisthenicsLevel !== calLevel) {
+        return false;
+      }
       if (q && !ex.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [exercises, query, muscle, equipment]);
+  }, [exercises, query, muscle, equipment, calLevel]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -119,7 +123,10 @@ export function ExercisePickerModal({ visible, onClose, onSelect }: Props) {
               return (
                 <Pressable
                   key={eq.key}
-                  onPress={() => setEquipment(eq.key)}
+                  onPress={() => {
+                    setEquipment(eq.key);
+                    if (eq.key !== 'none') setCalLevel('all');
+                  }}
                   style={[
                     styles.chip,
                     {
@@ -135,6 +142,40 @@ export function ExercisePickerModal({ visible, onClose, onSelect }: Props) {
               );
             })}
           </ScrollView>
+
+          {equipment === 'none' && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {(
+                [
+                  { key: 'all', label: 'All Levels' },
+                  { key: 'beginner', label: 'Beginner' },
+                  { key: 'intermediate', label: 'Intermediate' },
+                  { key: 'advanced', label: 'Advanced' },
+                  { key: 'elite', label: 'Elite' },
+                  { key: 'special', label: 'Special' },
+                ] as const
+              ).map((lvl) => {
+                const active = calLevel === lvl.key;
+                return (
+                  <Pressable
+                    key={lvl.key}
+                    onPress={() => setCalLevel(lvl.key)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? theme.warningSoft : theme.surfaceElevated,
+                        borderColor: active ? theme.warning : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: active ? theme.warning : theme.textSecondary }]}>
+                      {lvl.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
         </View>
 
         <FlatList

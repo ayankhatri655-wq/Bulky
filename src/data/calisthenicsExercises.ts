@@ -1,4 +1,8 @@
 import { Exercise, Routine } from '../types/hevy';
+import {
+  CALISTHENICS_MORE_EXERCISES,
+  CALISTHENICS_MORE_ROUTINES,
+} from './calisthenicsAdvancedExercises';
 
 const makeBwSets = (count: number, reps: number) =>
   Array.from({ length: count }, (_, i) => ({
@@ -8,7 +12,7 @@ const makeBwSets = (count: number, reps: number) =>
     targetReps: reps,
   }));
 
-export const CALISTHENICS_EXERCISES: Exercise[] = [
+const BEGINNER_CALISTHENICS_EXERCISES: Exercise[] = [
   // BEGINNER — PUSH
   {
     id: 'cal-wall-pushups',
@@ -417,6 +421,14 @@ export const CALISTHENICS_EXERCISES: Exercise[] = [
   },
 ];
 
+export const CALISTHENICS_EXERCISES: Exercise[] = [
+  ...BEGINNER_CALISTHENICS_EXERCISES.map((item) => ({
+    ...item,
+    calisthenicsLevel: 'beginner' as const,
+  })),
+  ...CALISTHENICS_MORE_EXERCISES,
+];
+
 export const CALISTHENICS_ROUTINES: Routine[] = [
   {
     id: 'cal-beginner-push',
@@ -474,4 +486,5 @@ export const CALISTHENICS_ROUTINES: Routine[] = [
       { id: 'cl-5', exerciseId: 'cal-calf-raises', restSeconds: 45, sets: makeBwSets(3, 20) },
     ],
   },
+  ...CALISTHENICS_MORE_ROUTINES,
 ];

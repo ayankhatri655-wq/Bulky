@@ -48,6 +48,8 @@ export type ThemeMode = 'dark' | 'light';
 
 export type AccentTheme = 'blue' | 'emerald' | 'crimson' | 'amber' | 'violet' | 'cyan';
 
+export type CalisthenicsLevel = 'beginner' | 'intermediate' | 'advanced' | 'elite' | 'special';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -56,6 +58,7 @@ export interface Exercise {
   equipment: Equipment;
   exerciseType: ExerciseType;
   instructions: string[];
+  calisthenicsLevel?: CalisthenicsLevel;
   isCustom?: boolean;
 }
 

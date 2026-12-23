@@ -14,7 +14,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useHevy } from '../../src/context/HevyContext';
 import { EQUIPMENT_LABELS, MUSCLE_GROUP_LABELS } from '../../src/data/exercises';
-import { Equipment, Exercise, MuscleGroup } from '../../src/types/hevy';
+import { CalisthenicsLevel, Equipment, Exercise, MuscleGroup } from '../../src/types/hevy';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 
 const MUSCLE_OPTIONS: MuscleGroup[] = [
@@ -68,6 +68,7 @@ export default function ExercisesScreen() {
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'all'>('all');
   const [equipmentFilter, setEquipmentFilter] = useState<Equipment | 'all'>('all');
+  const [calLevel, setCalLevel] = useState<CalisthenicsLevel | 'all'>('all');
   const [selectedEx, setSelectedEx] = useState<Exercise | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -80,10 +81,13 @@ export default function ExercisesScreen() {
     return exercises.filter((ex) => {
       if (muscleFilter !== 'all' && ex.primaryMuscle !== muscleFilter) return false;
       if (equipmentFilter !== 'all' && ex.equipment !== equipmentFilter) return false;
+      if (equipmentFilter === 'none' && calLevel !== 'all' && ex.calisthenicsLevel !== calLevel) {
+        return false;
+      }
       if (q && !ex.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [exercises, query, muscleFilter, equipmentFilter]);
+  }, [exercises, query, muscleFilter, equipmentFilter, calLevel]);
 
   const handleCreate = () => {
     if (!newName.trim()) {
@@ -181,7 +185,10 @@ export default function ExercisesScreen() {
             return (
               <Pressable
                 key={eq.key}
-                onPress={() => setEquipmentFilter(eq.key)}
+                onPress={() => {
+                  setEquipmentFilter(eq.key);
+                  if (eq.key !== 'none') setCalLevel('all');
+                }}
                 style={[
                   styles.chip,
                   {
@@ -197,6 +204,40 @@ export default function ExercisesScreen() {
             );
           })}
         </ScrollView>
+
+        {equipmentFilter === 'none' && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.eqChipsRow}>
+            {(
+              [
+                { key: 'all', label: 'All Levels' },
+                { key: 'beginner', label: 'Beginner' },
+                { key: 'intermediate', label: 'Intermediate' },
+                { key: 'advanced', label: 'Advanced' },
+                { key: 'elite', label: 'Elite' },
+                { key: 'special', label: 'Special' },
+              ] as const
+            ).map((lvl) => {
+              const active = calLevel === lvl.key;
+              return (
+                <Pressable
+                  key={lvl.key}
+                  onPress={() => setCalLevel(lvl.key)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? theme.warningSoft : theme.surface,
+                      borderColor: active ? theme.warning : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.chipText, { color: active ? theme.warning : theme.textSecondary }]}>
+                    {lvl.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       <FlashList
@@ -230,6 +271,9 @@ export default function ExercisesScreen() {
               </View>
               <Text style={[styles.exSub, { color: theme.textSecondary }]}>
                 {MUSCLE_GROUP_LABELS[item.primaryMuscle]} · {EQUIPMENT_LABELS[item.equipment]}
+                {item.calisthenicsLevel
+                  ? ` · ${item.calisthenicsLevel.charAt(0).toUpperCase() + item.calisthenicsLevel.slice(1)}`
+                  : ''}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
