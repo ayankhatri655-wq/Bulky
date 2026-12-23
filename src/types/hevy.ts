@@ -140,6 +140,8 @@ export interface UserSettings {
   accentTheme: AccentTheme;
   weeklyGoalWorkouts: number;
   cloudSyncEnabled?: boolean;
+  stepSyncEnabled?: boolean;
+  dailyStepsGoal?: number;
 }
 
 export interface ExercisePR {

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
+import { Pedometer } from 'expo-sensors';
 import {
   ActiveWorkout,
   BodyMeasurement,
@@ -30,6 +31,7 @@ const STORAGE_KEYS = {
   MEASUREMENTS: '@bulky/measurements_v1',
   PROGRESS_PHOTOS: '@bulky/progress_photos_v1',
   ONBOARDING_DONE: '@bulky/onboarding_done_v1',
+  DAILY_STEPS: '@bulky/daily_steps_v1',
 };
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -42,6 +44,8 @@ const DEFAULT_SETTINGS: UserSettings = {
   accentTheme: 'blue',
   weeklyGoalWorkouts: 4,
   cloudSyncEnabled: false,
+  stepSyncEnabled: false,
+  dailyStepsGoal: 10000,
 };
 
 interface HevyContextValue {
@@ -54,6 +58,8 @@ interface HevyContextValue {
   pinnedNotes: Record<string, string>;
   measurements: BodyMeasurement[];
   progressPhotos: ProgressPhoto[];
+  dailySteps: Record<string, number>;
+  todaySteps: number;
   onboardingDone: boolean;
   authUser: { id: string; email?: string } | null;
   syncStatus: SyncStatus;
@@ -91,6 +97,9 @@ interface HevyContextValue {
   addProgressPhoto: (p: Omit<ProgressPhoto, 'id'>) => void;
   deleteProgressPhoto: (id: string) => void;
   completeOnboarding: () => void;
+  setTodaySteps: (steps: number) => void;
+  addTodaySteps: (delta: number) => void;
+  syncPhoneSteps: () => Promise<boolean>;
   syncNow: () => Promise<void>;
   signOut: () => Promise<void>;
   importBackupData: (payload: Partial<BulkyPayload>) => void;
@@ -112,6 +121,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   const [pinnedNotes, setPinnedNotes] = useState<Record<string, string>>({});
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [progressPhotos, setProgressPhotos] = useState<ProgressPhoto[]>([]);
+  const [dailySteps, setDailySteps] = useState<Record<string, number>>({});
   const [onboardingDone, setOnboardingDone] = useState(true);
   const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
@@ -127,7 +137,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw, mRaw, ppRaw, obRaw] = await Promise.all([
+        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw, mRaw, ppRaw, obRaw, stRaw] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.WORKOUTS),
           AsyncStorage.getItem(STORAGE_KEYS.ROUTINES),
           AsyncStorage.getItem(STORAGE_KEYS.EXERCISES),
@@ -137,6 +147,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(STORAGE_KEYS.MEASUREMENTS),
           AsyncStorage.getItem(STORAGE_KEYS.PROGRESS_PHOTOS),
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
+          AsyncStorage.getItem(STORAGE_KEYS.DAILY_STEPS),
         ]);
         if (wRaw) setWorkouts(JSON.parse(wRaw));
         if (rRaw) {
@@ -161,6 +172,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
         if (pnRaw) setPinnedNotes(JSON.parse(pnRaw));
         if (mRaw) setMeasurements(JSON.parse(mRaw));
         if (ppRaw) setProgressPhotos(JSON.parse(ppRaw));
+        if (stRaw) setDailySteps(JSON.parse(stRaw));
         setOnboardingDone(obRaw === 'true');
       } catch {
         // Fallback to default seed data if storage fails
@@ -214,6 +226,70 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     AsyncStorage.setItem(STORAGE_KEYS.PROGRESS_PHOTOS, JSON.stringify(progressPhotos)).catch(() => {});
   }, [progressPhotos, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.DAILY_STEPS, JSON.stringify(dailySteps)).catch(() => {});
+  }, [dailySteps, ready]);
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todaySteps = dailySteps[todayKey] ?? 0;
+
+  const setTodaySteps = useCallback((steps: number) => {
+    const key = new Date().toISOString().slice(0, 10);
+    setDailySteps((prev) => ({ ...prev, [key]: Math.max(0, Math.round(steps)) }));
+  }, []);
+
+  const addTodaySteps = useCallback((delta: number) => {
+    const key = new Date().toISOString().slice(0, 10);
+    setDailySteps((prev) => ({ ...prev, [key]: Math.max(0, (prev[key] ?? 0) + delta) }));
+  }, []);
+
+  const syncPhoneSteps = useCallback(async (): Promise<boolean> => {
+    try {
+      const available = await Pedometer.isAvailableAsync();
+      if (!available) return false;
+      const perm = await Pedometer.requestPermissionsAsync();
+      if (!perm.granted) return false;
+
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const end = new Date();
+      try {
+        const res = await Pedometer.getStepCountAsync(start, end);
+        if (typeof res?.steps === 'number') {
+          setTodaySteps(res.steps);
+          return true;
+        }
+      } catch {
+        // Android may only support live watchStepCount rather than historical query
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [setTodaySteps]);
+
+  // Live phone step watcher when stepSyncEnabled is ON
+  useEffect(() => {
+    if (!ready || !settings.stepSyncEnabled) return;
+    let sub: { remove: () => void } | null = null;
+    let lastWatchSteps = 0;
+
+    (async () => {
+      const ok = await syncPhoneSteps();
+      if (!ok) return;
+      sub = Pedometer.watchStepCount((result) => {
+        const delta = Math.max(0, result.steps - lastWatchSteps);
+        lastWatchSteps = result.steps;
+        if (delta > 0) addTodaySteps(delta);
+      });
+    })();
+
+    return () => {
+      if (sub) sub.remove();
+    };
+  }, [ready, settings.stepSyncEnabled, syncPhoneSteps, addTodaySteps]);
 
   // Supabase Auth listener & initial cloud hydration with offline fallback
   useEffect(() => {
@@ -711,6 +787,8 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     pinnedNotes,
     measurements,
     progressPhotos,
+    dailySteps,
+    todaySteps,
     onboardingDone,
     authUser,
     syncStatus,
@@ -744,6 +822,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     addProgressPhoto,
     deleteProgressPhoto,
     completeOnboarding,
+    setTodaySteps,
+    addTodaySteps,
+    syncPhoneSteps,
     syncNow,
     signOut,
     importBackupData,

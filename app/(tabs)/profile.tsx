@@ -34,7 +34,18 @@ import {
 } from '../../src/utils/format';
 
 const REST_PRESETS = [60, 90, 120, 180];
-const GOAL_PRESETS = [2, 3, 4, 5, 6];
+const GOAL_PRESETS = [2, 3, 4, 5, 6, 7];
+const STEP_GOAL_PRESETS = [6000, 8000, 10000, 12000];
+
+type StatsPeriod = 'week' | 'month' | '3m' | '6m' | '1y';
+
+const PERIOD_OPTIONS: Array<{ key: StatsPeriod; label: string }> = [
+  { key: 'week', label: 'This Week' },
+  { key: 'month', label: 'This Month' },
+  { key: '3m', label: '3 Months' },
+  { key: '6m', label: '6 Months' },
+  { key: '1y', label: '1 Year' },
+];
 
 export default function ProfileScreen() {
   const navigation = useNavigation();
@@ -47,10 +58,14 @@ export default function ProfileScreen() {
     measurements,
     progressPhotos,
     pinnedNotes,
+    todaySteps,
     authUser,
     syncStatus,
     getExerciseById,
     updateSettings,
+    setTodaySteps,
+    addTodaySteps,
+    syncPhoneSteps,
     syncNow,
     signOut,
     importBackupData,
@@ -60,6 +75,9 @@ export default function ProfileScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [stepModalOpen, setStepModalOpen] = useState(false);
+  const [stepsDraft, setStepsDraft] = useState('');
+  const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>('week');
   const [nameDraft, setNameDraft] = useState(settings.name);
   const [usernameDraft, setUsernameDraft] = useState(settings.username);
   const [bioDraft, setBioDraft] = useState(settings.bio);
@@ -125,20 +143,78 @@ export default function ProfileScreen() {
       .slice(0, 5);
     const maxMuscleSets = Math.max(1, ...topMuscles.map((m) => m[1]));
 
-    // Last 7 days volume bars
+    // Period-based volume & workout tracking
     const today = new Date();
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() - (6 - i));
-      const key = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString(undefined, { weekday: 'narrow' });
-      const vol = workouts
-        .filter((w) => w.startedAt.slice(0, 10) === key)
-        .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
-      return { key, label, vol };
-    });
+    let periodBars: Array<{ key: string; label: string; vol: number }> = [];
+    let periodStartMs = 0;
 
-    const maxVol = Math.max(1, ...days.map((d) => d.vol));
+    if (statsPeriod === 'week') {
+      periodStartMs = today.getTime() - 6 * 86400000;
+      periodBars = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(today);
+        d.setDate(today.getDate() - (6 - i));
+        const key = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString(undefined, { weekday: 'narrow' });
+        const vol = workouts
+          .filter((w) => w.startedAt.slice(0, 10) === key)
+          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        return { key, label, vol };
+      });
+    } else if (statsPeriod === 'month') {
+      const year = today.getFullYear();
+      const month = today.getMonth();
+      const monthStart = new Date(year, month, 1);
+      periodStartMs = monthStart.getTime();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const weeks = [
+        [1, 7],
+        [8, 14],
+        [15, 21],
+        [22, daysInMonth],
+      ];
+      periodBars = weeks.map(([startDay, endDay], idx) => {
+        const vol = workouts
+          .filter((w) => {
+            const d = new Date(w.startedAt);
+            return (
+              d.getFullYear() === year &&
+              d.getMonth() === month &&
+              d.getDate() >= startDay &&
+              d.getDate() <= endDay
+            );
+          })
+          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        return { key: `w-${idx}`, label: `W${idx + 1}`, vol };
+      });
+    } else {
+      const numMonths = statsPeriod === '3m' ? 3 : statsPeriod === '6m' ? 6 : 12;
+      const startMonth = new Date(today.getFullYear(), today.getMonth() - (numMonths - 1), 1);
+      periodStartMs = startMonth.getTime();
+      periodBars = Array.from({ length: numMonths }, (_, i) => {
+        const d = new Date(today.getFullYear(), today.getMonth() - (numMonths - 1 - i), 1);
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const label = d.toLocaleDateString(undefined, { month: 'short' });
+        const vol = workouts
+          .filter((w) => {
+            const wd = new Date(w.startedAt);
+            return wd.getFullYear() === y && wd.getMonth() === m;
+          })
+          .reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+        return {
+          key: `${y}-${m}`,
+          label: numMonths === 12 ? label.slice(0, 1) : label,
+          vol,
+        };
+      });
+    }
+
+    const periodWorkouts = workouts.filter(
+      (w) => new Date(w.startedAt).getTime() >= periodStartMs
+    );
+    const periodVolumeKg = periodWorkouts.reduce((acc, w) => acc + computeWorkoutVolumeKg(w), 0);
+    const periodDuration = periodWorkouts.reduce((acc, w) => acc + w.durationSeconds, 0);
+    const maxVol = Math.max(1, ...periodBars.map((d) => d.vol));
 
     return {
       totalVolumeKg,
@@ -147,10 +223,13 @@ export default function ProfileScreen() {
       weeklyWorkouts,
       topMuscles,
       maxMuscleSets,
-      days,
+      periodBars,
+      periodWorkoutsCount: periodWorkouts.length,
+      periodVolumeKg,
+      periodDuration,
       maxVol,
     };
-  }, [workouts, getExerciseById]);
+  }, [workouts, getExerciseById, statsPeriod]);
 
   const handlePickAvatar = async () => {
     try {
@@ -195,6 +274,9 @@ export default function ProfileScreen() {
     100,
     Math.round((stats.weeklyWorkouts / Math.max(1, settings.weeklyGoalWorkouts)) * 100)
   );
+  const stepGoal = settings.dailyStepsGoal ?? 10000;
+  const stepPct = Math.min(100, Math.round((todaySteps / Math.max(1, stepGoal)) * 100));
+  const estKcal = Math.round(todaySteps * 0.04);
 
   return (
     <ScrollView
@@ -250,6 +332,59 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      {/* Daily Steps Card */}
+      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.cardHeader}>
+          <View style={styles.goalLeft}>
+            <Ionicons name="footsteps" size={18} color={theme.success} />
+            <Text style={[styles.cardTitle, { color: theme.text }]}>Daily Steps</Text>
+          </View>
+          <Text style={[styles.goalVal, { color: theme.success }]}>
+            {todaySteps.toLocaleString()} / {stepGoal.toLocaleString()}
+          </Text>
+        </View>
+
+        <View style={[styles.goalTrack, { backgroundColor: theme.surfaceHighlight }]}>
+          <View style={[styles.goalFill, { width: `${stepPct}%`, backgroundColor: theme.success }]} />
+        </View>
+
+        <View style={styles.stepFooter}>
+          <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
+            ~{estKcal} kcal · {stepPct}% of goal
+          </Text>
+          <View style={styles.stepActions}>
+            <Pressable
+              onPress={() => addTodaySteps(500)}
+              style={[styles.stepMiniBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+            >
+              <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>+500</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setStepsDraft(String(todaySteps));
+                setStepModalOpen(true);
+              }}
+              style={[styles.stepMiniBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+            >
+              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Edit</Text>
+            </Pressable>
+            {settings.stepSyncEnabled && (
+              <Pressable
+                onPress={async () => {
+                  const ok = await syncPhoneSteps();
+                  if (!ok) {
+                    Alert.alert('Step Sync', 'Phone pedometer sensor is unavailable or permission was denied.');
+                  }
+                }}
+                style={[styles.stepMiniBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}
+              >
+                <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>Sync</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </View>
+
       {/* Summary Stats */}
       <View style={styles.statsGrid}>
         <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -272,20 +407,48 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* 7-Day Volume Chart */}
+      {/* Volume & Activity Tracker (This Week / This Month / 3M / 6M / 1Y) */}
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <View style={styles.cardHeader}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Last 7 Days Volume</Text>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Training Volume</Text>
           <Text style={[styles.cardSub, { color: theme.textMuted }]}>
-            Total Time: {formatDuration(stats.totalDuration)}
+            {stats.periodWorkoutsCount} workouts · {formatDuration(stats.periodDuration)}
           </Text>
         </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periodRow}>
+          {PERIOD_OPTIONS.map((p) => {
+            const active = statsPeriod === p.key;
+            return (
+              <Pressable
+                key={p.key}
+                onPress={() => setStatsPeriod(p.key)}
+                style={[
+                  styles.periodChip,
+                  {
+                    backgroundColor: active ? theme.primary : theme.surfaceElevated,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                  {p.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <Text style={[styles.periodTotalText, { color: theme.primary }]}>
+          {formatWeight(stats.periodVolumeKg, settings.weightUnit)} total volume
+        </Text>
+
         <View style={styles.chartRow}>
-          {stats.days.map((d) => {
+          {stats.periodBars.map((d) => {
             const pct = Math.max(6, Math.round((d.vol / stats.maxVol) * 100));
             return (
               <View key={d.key} style={styles.barCol}>
-                <Text style={[styles.barVal, { color: theme.textMuted }]}>
+                <Text style={[styles.barVal, { color: theme.textMuted }]} numberOfLines={1}>
                   {d.vol > 0 ? Math.round(convertWeight(d.vol, settings.weightUnit)) : ''}
                 </Text>
                 <View style={styles.barTrack}>
@@ -550,6 +713,60 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>STEP TRACKING</Text>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.settingRow}>
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={[styles.settingLabel, { color: theme.text }]}>Sync Steps with Phone</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
+                      {settings.stepSyncEnabled
+                        ? 'Using phone pedometer sensor'
+                        : 'Manual step tracking only'}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={!!settings.stepSyncEnabled}
+                    onValueChange={async (val) => {
+                      updateSettings({ stepSyncEnabled: val });
+                      if (val) {
+                        const ok = await syncPhoneSteps();
+                        if (!ok) {
+                          Alert.alert(
+                            'Step Permission / Sensor',
+                            'Could not read phone step sensor. You can still log steps manually.'
+                          );
+                        }
+                      }
+                    }}
+                    trackColor={{ false: theme.surfaceHighlight, true: theme.primarySoft }}
+                    thumbColor={settings.stepSyncEnabled ? theme.primary : theme.textMuted}
+                  />
+                </View>
+
+                <View style={[styles.settingRow, { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>Daily Step Goal</Text>
+                  <View style={styles.segRow}>
+                    {STEP_GOAL_PRESETS.map((g) => {
+                      const active = stepGoal === g;
+                      return (
+                        <Pressable
+                          key={g}
+                          onPress={() => updateSettings({ dailyStepsGoal: g })}
+                          style={[
+                            styles.segBtn,
+                            { backgroundColor: active ? theme.primary : theme.surfaceElevated },
+                          ]}
+                        >
+                          <Text style={{ color: active ? '#FFF' : theme.textSecondary, fontWeight: '700', fontSize: 12 }}>
+                            {g / 1000}k
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
               <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>CLOUD SYNC & ACCOUNT</Text>
               <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.settingRow}>
@@ -670,6 +887,49 @@ export default function ProfileScreen() {
       </Modal>
 
       <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
+
+      {/* Edit Today Steps Modal */}
+      <Modal
+        visible={stepModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStepModalOpen(false)}
+      >
+        <View style={styles.stepBackdrop}>
+          <View style={[styles.stepModalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>Update Today’s Steps</Text>
+            <TextInput
+              value={stepsDraft}
+              onChangeText={setStepsDraft}
+              keyboardType="number-pad"
+              placeholder="e.g. 8500"
+              placeholderTextColor={theme.textMuted}
+              style={[
+                styles.fieldInput,
+                { backgroundColor: theme.surfaceElevated, color: theme.text, borderColor: theme.border },
+              ]}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Pressable
+                onPress={() => setStepModalOpen(false)}
+                style={[styles.stepModalBtn, { backgroundColor: theme.surfaceElevated }]}
+              >
+                <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  const n = parseInt(stepsDraft, 10);
+                  if (Number.isFinite(n) && n >= 0) setTodaySteps(n);
+                  setStepModalOpen(false);
+                }}
+                style={[styles.stepModalBtn, { backgroundColor: theme.primary }]}
+              >
+                <Text style={{ color: '#FFF', fontWeight: '700' }}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -722,6 +982,17 @@ const styles = StyleSheet.create({
   goalVal: { fontSize: 13, fontWeight: '800' },
   goalTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   goalFill: { height: '100%', borderRadius: 4 },
+  stepFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  stepActions: { flexDirection: 'row', gap: 6 },
+  stepMiniBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
+  stepBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  stepModalCard: { borderRadius: 16, padding: 18, borderWidth: 1, gap: 12 },
+  stepModalBtn: { flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statCard: { width: '48.5%', padding: 14, borderRadius: 14, borderWidth: 1 },
   statVal: { fontSize: 20, fontWeight: '800' },
@@ -730,6 +1001,9 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardSub: { fontSize: 12, fontWeight: '600' },
+  periodRow: { gap: 6 },
+  periodChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1 },
+  periodTotalText: { fontSize: 13, fontWeight: '800' },
   chartRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 130, paddingTop: 10 },
   barCol: { flex: 1, alignItems: 'center', height: '100%' },
   barVal: { fontSize: 10, fontWeight: '600', height: 14 },

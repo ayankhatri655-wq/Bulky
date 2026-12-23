@@ -25,6 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'android.permission.CAMERA',
         'android.permission.READ_MEDIA_IMAGES',
         'android.permission.VIBRATE',
+        'android.permission.ACTIVITY_RECOGNITION',
       ],
       blockedPermissions: [
         'android.permission.RECORD_AUDIO',
