@@ -279,8 +279,9 @@ object BulkyWidgetRenderer {
       "streak" -> {
         val cur = data.optInt("currentStreak", 0)
         val best = data.optInt("bestStreak", 0)
+        val dayWord = if (cur == 1) "day" else "days"
         title = "Workout Streak"
-        value = "$cur day${if (cur == 1) "" else "s"}"
+        value = "$cur $dayWord"
         subtitle = "Best streak: $best days"
         deepLink = "bulky://profile"
       }
