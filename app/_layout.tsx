@@ -9,6 +9,7 @@ import { HevyProvider, useHevy } from '../src/context/HevyContext';
 import { ActiveWorkoutModal } from '../src/components/ActiveWorkoutModal';
 import { WorkoutSummaryModal } from '../src/components/WorkoutSummaryModal';
 import { OnboardingModal } from '../src/components/OnboardingModal';
+import { UpdateModal } from '../src/components/UpdateModal';
 import { Workout } from '../src/types/hevy';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -165,6 +166,7 @@ function AppShell() {
           </View>
         </Animated.View>
       )}
+      <UpdateModal ready={ready} />
     </View>
   );
 }
