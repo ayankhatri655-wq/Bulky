@@ -166,6 +166,10 @@ export interface UserSettings {
   widgetAccentColor?: string;
   widgetShowLabels?: boolean;
   widgetOverrides?: Partial<Record<WidgetTypeId, WidgetInstanceOverride>>;
+  dailyCalorieGoal?: number;
+  dailyProteinGoal?: number;
+  dailyCarbsGoal?: number;
+  dailyFatGoal?: number;
 }
 
 export interface ExercisePR {
@@ -202,3 +206,45 @@ export interface ProgressPhoto {
 }
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export type FoodCategory =
+  | 'indian'
+  | 'protein'
+  | 'grains'
+  | 'dairy'
+  | 'fruits'
+  | 'vegetables'
+  | 'snacks'
+  | 'beverages'
+  | 'supplements';
+
+export interface FoodItem {
+  id: string;
+  name: string;
+  category: FoodCategory;
+  servingLabel: string;
+  servingGrams: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number;
+  isCustom?: boolean;
+}
+
+export interface MealEntry {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  mealType: MealType;
+  foodId: string;
+  foodName: string;
+  servingLabel: string;
+  servings: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  loggedAt: string;
+}

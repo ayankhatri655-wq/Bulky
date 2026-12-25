@@ -6,6 +6,8 @@ import {
   ActiveWorkout,
   BodyMeasurement,
   Exercise,
+  FoodItem,
+  MealEntry,
   ProgressPhoto,
   Routine,
   SetType,
@@ -16,6 +18,7 @@ import {
   WorkoutSet,
 } from '../types/hevy';
 import { DEFAULT_EXERCISES, DEFAULT_ROUTINES } from '../data/exercises';
+import { DEFAULT_FOODS } from '../data/foods';
 import { ThemePalette, getTheme } from '../constants/theme';
 import { computeExercisePR, computeWorkoutVolumeKg, generateId } from '../utils/format';
 import { supabase } from '../lib/supabase';
@@ -33,6 +36,9 @@ const STORAGE_KEYS = {
   PROGRESS_PHOTOS: '@bulky/progress_photos_v1',
   ONBOARDING_DONE: '@bulky/onboarding_done_v1',
   DAILY_STEPS: '@bulky/daily_steps_v1',
+  CUSTOM_FOODS: '@bulky/custom_foods_v1',
+  MEAL_ENTRIES: '@bulky/meal_entries_v1',
+  WATER_INTAKE: '@bulky/water_intake_v1',
 };
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -63,6 +69,9 @@ interface HevyContextValue {
   progressPhotos: ProgressPhoto[];
   dailySteps: Record<string, number>;
   todaySteps: number;
+  foods: FoodItem[];
+  mealEntries: MealEntry[];
+  waterByDate: Record<string, number>;
   onboardingDone: boolean;
   authUser: { id: string; email?: string } | null;
   syncStatus: SyncStatus;
@@ -102,6 +111,10 @@ interface HevyContextValue {
   completeOnboarding: () => void;
   setTodaySteps: (steps: number) => void;
   addTodaySteps: (delta: number) => void;
+  addMealEntry: (entry: Omit<MealEntry, 'id' | 'loggedAt'>) => void;
+  removeMealEntry: (id: string) => void;
+  addCustomFood: (food: Omit<FoodItem, 'id' | 'isCustom'>) => FoodItem;
+  addWaterGlass: (dateKey: string, delta: number) => void;
   syncPhoneSteps: () => Promise<boolean>;
   syncNow: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -131,6 +144,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [customFoods, setCustomFoods] = useState<FoodItem[]>([]);
+  const [mealEntries, setMealEntries] = useState<MealEntry[]>([]);
+  const [waterByDate, setWaterByDate] = useState<Record<string, number>>({});
 
   const [restRemaining, setRestRemaining] = useState(0);
   const [restTotal, setRestTotal] = useState(90);
@@ -140,7 +156,7 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw, mRaw, ppRaw, obRaw, stRaw] = await Promise.all([
+        const [wRaw, rRaw, eRaw, aRaw, sRaw, pnRaw, mRaw, ppRaw, obRaw, stRaw, cfRaw, meRaw, wiRaw] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.WORKOUTS),
           AsyncStorage.getItem(STORAGE_KEYS.ROUTINES),
           AsyncStorage.getItem(STORAGE_KEYS.EXERCISES),
@@ -151,6 +167,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(STORAGE_KEYS.PROGRESS_PHOTOS),
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
           AsyncStorage.getItem(STORAGE_KEYS.DAILY_STEPS),
+          AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_FOODS),
+          AsyncStorage.getItem(STORAGE_KEYS.MEAL_ENTRIES),
+          AsyncStorage.getItem(STORAGE_KEYS.WATER_INTAKE),
         ]);
         if (wRaw) setWorkouts(JSON.parse(wRaw));
         if (rRaw) {
@@ -176,6 +195,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
         if (mRaw) setMeasurements(JSON.parse(mRaw));
         if (ppRaw) setProgressPhotos(JSON.parse(ppRaw));
         if (stRaw) setDailySteps(JSON.parse(stRaw));
+        if (cfRaw) setCustomFoods(JSON.parse(cfRaw));
+        if (meRaw) setMealEntries(JSON.parse(meRaw));
+        if (wiRaw) setWaterByDate(JSON.parse(wiRaw));
         setOnboardingDone(obRaw === 'true');
       } catch {
         // Fallback to default seed data if storage fails
@@ -234,6 +256,47 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     AsyncStorage.setItem(STORAGE_KEYS.DAILY_STEPS, JSON.stringify(dailySteps)).catch(() => {});
   }, [dailySteps, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.CUSTOM_FOODS, JSON.stringify(customFoods)).catch(() => {});
+  }, [customFoods, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.MEAL_ENTRIES, JSON.stringify(mealEntries)).catch(() => {});
+  }, [mealEntries, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEYS.WATER_INTAKE, JSON.stringify(waterByDate)).catch(() => {});
+  }, [waterByDate, ready]);
+
+  const foods = useMemo(() => [...customFoods, ...DEFAULT_FOODS], [customFoods]);
+
+  const addMealEntry = useCallback((entry: Omit<MealEntry, 'id' | 'loggedAt'>) => {
+    setMealEntries((prev) => [
+      { ...entry, id: generateId('meal'), loggedAt: new Date().toISOString() },
+      ...prev,
+    ]);
+  }, []);
+
+  const removeMealEntry = useCallback((id: string) => {
+    setMealEntries((prev) => prev.filter((m) => m.id !== id));
+  }, []);
+
+  const addCustomFood = useCallback((food: Omit<FoodItem, 'id' | 'isCustom'>): FoodItem => {
+    const created: FoodItem = { ...food, id: generateId('food'), isCustom: true };
+    setCustomFoods((prev) => [created, ...prev]);
+    return created;
+  }, []);
+
+  const addWaterGlass = useCallback((dateKey: string, delta: number) => {
+    setWaterByDate((prev) => ({
+      ...prev,
+      [dateKey]: Math.max(0, (prev[dateKey] ?? 0) + delta),
+    }));
+  }, []);
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todaySteps = dailySteps[todayKey] ?? 0;
@@ -830,6 +893,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     setMeasurements([]);
     setProgressPhotos([]);
     setDailySteps({});
+    setCustomFoods([]);
+    setMealEntries([]);
+    setWaterByDate({});
     setActiveWorkout(null);
     setSettings(DEFAULT_SETTINGS);
   }, []);
@@ -846,6 +912,9 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     progressPhotos,
     dailySteps,
     todaySteps,
+    foods,
+    mealEntries,
+    waterByDate,
     onboardingDone,
     authUser,
     syncStatus,
@@ -881,6 +950,10 @@ export function HevyProvider({ children }: { children: React.ReactNode }) {
     completeOnboarding,
     setTodaySteps,
     addTodaySteps,
+    addMealEntry,
+    removeMealEntry,
+    addCustomFood,
+    addWaterGlass,
     syncPhoneSteps,
     syncNow,
     signOut,
