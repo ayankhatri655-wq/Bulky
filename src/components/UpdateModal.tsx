@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Constants from 'expo-constants';
 
 const RELEASE_API_URL = 'https://api.github.com/repos/ayankhatri655-wq/Bulky/releases/latest';
 
@@ -50,7 +49,7 @@ export function UpdateModal({ ready }: { ready: boolean }) {
   const [release, setRelease] = useState<ReleaseData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const installedVersion = Constants.expoConfig?.version ?? '1.2.0';
+  const installedVersion = '1.2.0';
 
   useEffect(() => {
     if (!ready || checkedRef.current) return;
