@@ -2,7 +2,7 @@
 
 **Bulky** (`com.ayankhatri.bulky`) is an offline-first, dark-themed workout, calisthenics, nutrition, and body-tracking Android app built with Expo (SDK 54) & React Native.
 
-Download the latest APK from [GitHub Releases (`latest`)](https://github.com/ayankhatri655-wq/Hevy/releases/tag/latest).
+Download the latest APK from [GitHub Releases (`latest`)](https://github.com/ayankhatri655-wq/Bulky/releases/tag/latest).
 
 ---
 
