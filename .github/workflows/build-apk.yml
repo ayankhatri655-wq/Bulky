@@ -54,6 +54,13 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: ./gradlew assembleRelease --no-daemon
 
+      - name: Read app version
+        id: meta
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+
       - name: Rename APK for Release
         run: |
           if [ "${{ github.ref_name }}" = "beta" ]; then
@@ -81,12 +88,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish Stable APK to GitHub Release (latest)
+      - name: Publish Stable APK to GitHub Release
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: BULKY Version 1.1 (Latest)
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Bulky ${{ steps.meta.outputs.tag }}
           prerelease: false
           make_latest: true
           files: Bulky.apk

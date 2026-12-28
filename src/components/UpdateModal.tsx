@@ -76,9 +76,13 @@ export function UpdateModal({ ready }: { ready: boolean }) {
         );
         if (!apk || !apk.browser_download_url) return;
 
-        const rawVersion = String(json.tag_name || json.name || '');
-        const match = rawVersion.match(/\d+(\.\d+)+/);
-        const remoteVer = match ? match[0] : rawVersion.replace(/^v/i, '');
+        const tagMatch = String(json.tag_name || '').match(/\d+(\.\d+)+/);
+        const nameMatch = String(json.name || '').match(/\d+(\.\d+)+/);
+        const remoteVer = tagMatch
+          ? tagMatch[0]
+          : nameMatch
+            ? nameMatch[0]
+            : String(json.tag_name || json.name || '').replace(/^v/i, '');
 
         if (!cancelled && isRemoteNewer(installedVersion, remoteVer)) {
           setRelease({
